@@ -1,29 +1,47 @@
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../constants/theme';
 
 export default function HomeScreen() {
   return (
-    <View style={styles.container}>
-      <View style={styles.hero}>
-        <Text style={styles.brand}>2GETHER</Text>
-        <Text style={styles.subtitle}>İki kişi, aynı oda, kapışma zamanı.</Text>
-      </View>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.atmosphere} pointerEvents="none" />
+      <View style={styles.container}>
+        <View style={styles.hero}>
+          <Text style={styles.brand}>2GETHER</Text>
+          <Text style={styles.subtitle}>İki kişi, aynı oda, kapışma zamanı.</Text>
+        </View>
 
-      <Pressable
-        style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Devam"
-      >
-        <Text style={styles.ctaLabel}>Devam</Text>
-      </Pressable>
-    </View>
+        <Pressable
+          onPress={() => router.push('/(auth)/login')}
+          style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Devam"
+        >
+          <Text style={styles.ctaLabel}>Devam</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safe: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  atmosphere: {
+    position: 'absolute',
+    top: -60,
+    right: -40,
+    width: 240,
+    height: 240,
+    borderRadius: 240,
+    backgroundColor: theme.colors.glow,
+  },
+  container: {
+    flex: 1,
     paddingHorizontal: 28,
     paddingVertical: 48,
     justifyContent: 'space-between',
@@ -35,30 +53,33 @@ const styles = StyleSheet.create({
   },
   brand: {
     color: theme.colors.text,
-    fontSize: 48,
-    fontWeight: '800',
-    letterSpacing: 2,
+    fontFamily: theme.fonts.displayBlack,
+    fontSize: 56,
+    letterSpacing: 3,
+    lineHeight: 58,
   },
   subtitle: {
     color: theme.colors.muted,
+    fontFamily: theme.fonts.body,
     fontSize: 18,
     lineHeight: 26,
     maxWidth: 280,
   },
   cta: {
     backgroundColor: theme.colors.mint,
+    borderRadius: theme.radius.md,
     paddingVertical: 16,
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ctaPressed: {
-    opacity: 0.85,
+    backgroundColor: theme.colors.mintPressed,
   },
   ctaLabel: {
     color: theme.colors.background,
+    fontFamily: theme.fonts.bodyBold,
     fontSize: 17,
-    fontWeight: '700',
     letterSpacing: 0.5,
   },
 });
