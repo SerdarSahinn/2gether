@@ -9,17 +9,22 @@ export default function HomeScreen() {
       <View style={styles.atmosphere} pointerEvents="none" />
       <View style={styles.container}>
         <View style={styles.hero}>
-          <Text style={styles.brand}>2GETHER</Text>
+          <View style={styles.wordmarkRow}>
+            <Text style={styles.brandLime}>2</Text>
+            <Text style={styles.brand}>GETHER</Text>
+          </View>
           <Text style={styles.subtitle}>İki kişi, aynı oda, kapışma zamanı.</Text>
         </View>
 
         <Pressable
           onPress={() => router.push('/(auth)/login')}
-          style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+          style={({ pressed }) => [styles.ctaShadow, pressed && styles.ctaPressed]}
           accessibilityRole="button"
           accessibilityLabel="Devam"
         >
-          <Text style={styles.ctaLabel}>Devam</Text>
+          <View style={styles.ctaFace}>
+            <Text style={styles.ctaLabel}>Devam</Text>
+          </View>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -29,16 +34,18 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.backgroundDeep,
   },
   atmosphere: {
     position: 'absolute',
-    top: -60,
-    right: -40,
-    width: 240,
-    height: 240,
-    borderRadius: 240,
-    backgroundColor: theme.colors.glow,
+    top: -40,
+    alignSelf: 'center',
+    left: '15%',
+    width: '70%',
+    height: 280,
+    borderRadius: 280,
+    backgroundColor: theme.colors.radialGlow,
+    opacity: 0.45,
   },
   container: {
     flex: 1,
@@ -51,11 +58,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 16,
   },
+  wordmarkRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  brandLime: {
+    color: theme.colors.lime,
+    fontFamily: theme.fonts.displayItalic,
+    fontSize: 56,
+    letterSpacing: 2,
+    lineHeight: 58,
+  },
   brand: {
     color: theme.colors.text,
-    fontFamily: theme.fonts.displayBlack,
+    fontFamily: theme.fonts.displayItalic,
     fontSize: 56,
-    letterSpacing: 3,
+    letterSpacing: 2,
     lineHeight: 58,
   },
   subtitle: {
@@ -65,19 +83,25 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     maxWidth: 280,
   },
-  cta: {
-    backgroundColor: theme.colors.mint,
+  ctaShadow: {
+    backgroundColor: theme.colors.hardShadow,
+    borderRadius: theme.radius.md,
+    transform: [{ translateX: 3 }, { translateY: 3 }],
+  },
+  ctaFace: {
+    backgroundColor: theme.colors.lime,
     borderRadius: theme.radius.md,
     paddingVertical: 16,
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ translateX: -3 }, { translateY: -3 }],
   },
   ctaPressed: {
-    backgroundColor: theme.colors.mintPressed,
+    transform: [{ translateX: 1 }, { translateY: 1 }],
   },
   ctaLabel: {
-    color: theme.colors.background,
+    color: theme.colors.ink,
     fontFamily: theme.fonts.bodyBold,
     fontSize: 17,
     letterSpacing: 0.5,
