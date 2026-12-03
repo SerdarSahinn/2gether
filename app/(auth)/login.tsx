@@ -1,6 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import {
+  ComponentRef,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,7 +17,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  DockTarget,
+  SplashScreen,
+} from '../../components/SplashScreen';
 import { theme } from '../../constants/theme';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'sent';
@@ -51,6 +67,16 @@ export default function LoginScreen() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [splashVisible, setSplashVisible] = useState(true);
+  const [openingSeen, setOpeningSeen] = useState(false);
+  const [splashKey, setSplashKey] = useState(0);
+  const [shortReplay, setShortReplay] = useState(false);
+  const [dockTarget, setDockTarget] = useState<DockTarget | null>(null);
+  const [wordmarkReady, setWordmarkReady] = useState(false);
+
+  const formProgress = useSharedValue(0);
+  const wordmarkOpacity = useSharedValue(0);
+  const wordmarkRef = useRef<ComponentRef<typeof View>>(null);
 
   const copy = MODE_COPY[mode];
   const showAuthSwitch = mode === 'login' || mode === 'register';
@@ -99,6 +125,43 @@ export default function LoginScreen() {
     goHome();
   };
 
+  const handleSplashReveal = useCallback(() => {
+    formProgress.value = withTiming(1, {
+      duration: 480,
+      easing: Easing.out(Easing.cubic),
+    });
+    wordmarkOpacity.value = withTiming(1, {
+      duration: 360,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [formProgress, wordmarkOpacity]);
+
+  const handleSplashComplete = useCallback(() => {
+    setSplashVisible(false);
+    setOpeningSeen(true);
+    setWordmarkReady(true);
+    formProgress.value = 1;
+    wordmarkOpacity.value = 1;
+  }, [formProgress, wordmarkOpacity]);
+
+  const replayOpening = () => {
+    formProgress.value = 0;
+    wordmarkOpacity.value = 0;
+    setWordmarkReady(false);
+    setShortReplay(openingSeen);
+    setSplashKey((k) => k + 1);
+    setSplashVisible(true);
+  };
+
+  const formStyle = useAnimatedStyle(() => ({
+    opacity: formProgress.value,
+    transform: [{ translateY: (1 - formProgress.value) * 18 }],
+  }));
+
+  const wordmarkStyle = useAnimatedStyle(() => ({
+    opacity: wordmarkOpacity.value,
+  }));
+
   return (
     <View style={styles.authRoot}>
       <View style={styles.authGlow} pointerEvents="none" />
@@ -116,13 +179,26 @@ export default function LoginScreen() {
             bounces={false}
           >
             <View style={styles.authPanel}>
-              <View style={styles.authHeader}>
-                <View style={styles.authWordmarkRow}>
+              <Animated.View style={[styles.authHeader, wordmarkStyle]}>
+                <View
+                  ref={wordmarkRef}
+                  style={styles.authWordmarkRow}
+                  onLayout={() => {
+                    wordmarkRef.current?.measureInWindow((x, y, width, height) => {
+                      setDockTarget({ x, y, width, height });
+                    });
+                  }}
+                >
                   <Text style={styles.authWordmarkMint}>2</Text>
                   <Text style={styles.authWordmark}>GETHER</Text>
                 </View>
                 <Text style={styles.authBrandNote}>OYUN İKİ KİŞİLİK.</Text>
-              </View>
+              </Animated.View>
+
+              <Animated.View
+                style={formStyle}
+                pointerEvents={splashVisible && !wordmarkReady ? 'none' : 'auto'}
+              >
 
               {showAuthSwitch ? (
                 <View style={styles.authSwitch}>
@@ -427,10 +503,35 @@ export default function LoginScreen() {
                 Demo UI — gerçek auth / OAuth henüz yok.
               </Text>
               <Text style={styles.authFooter}>2GETHER · İki kişilik oyun</Text>
+
+              {!splashVisible ? (
+                <Pressable
+                  onPress={replayOpening}
+                  style={({ pressed }) => [
+                    styles.authReplay,
+                    pressed && styles.authReplayPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Açılışı yeniden izle"
+                >
+                  <Text style={styles.authReplayLabel}>Açılışı yeniden izle</Text>
+                </Pressable>
+              ) : null}
+              </Animated.View>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {splashVisible ? (
+        <SplashScreen
+          key={splashKey}
+          short={shortReplay}
+          dockTarget={dockTarget}
+          onReveal={handleSplashReveal}
+          onComplete={handleSplashComplete}
+        />
+      ) : null}
     </View>
   );
 }
@@ -771,6 +872,22 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.body,
     fontSize: 11,
     letterSpacing: 0.6,
+  },
+  authReplay: {
+    marginTop: 18,
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  authReplayPressed: {
+    opacity: 0.7,
+  },
+  authReplayLabel: {
+    color: theme.colors.muted,
+    fontFamily: theme.fonts.bodyMedium,
+    fontSize: 13,
+    letterSpacing: 0.2,
+    textDecorationLine: 'underline',
+    textDecorationColor: 'rgba(255,255,255,0.28)',
   },
   authSentCard: {
     alignItems: 'center',

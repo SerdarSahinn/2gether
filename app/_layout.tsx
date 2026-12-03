@@ -1,3 +1,4 @@
+import 'react-native-gesture-handler';
 import {
   BarlowCondensed_700Bold,
   BarlowCondensed_800ExtraBold,
