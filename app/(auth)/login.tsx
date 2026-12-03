@@ -24,6 +24,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandIcon } from '../../components/BrandIcon';
 import {
   DockTarget,
   SplashScreen,
@@ -189,7 +190,7 @@ export default function LoginScreen() {
                     });
                   }}
                 >
-                  <Text style={styles.authWordmarkMint}>2</Text>
+                  <BrandIcon size={36} />
                   <Text style={styles.authWordmark}>GETHER</Text>
                 </View>
                 <Text style={styles.authBrandNote}>OYUN İKİ KİŞİLİK.</Text>
@@ -628,14 +629,8 @@ const styles = StyleSheet.create({
   },
   authWordmarkRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  authWordmarkMint: {
-    color: theme.colors.mint,
-    fontFamily: theme.fonts.displayBlack,
-    fontSize: 42,
-    letterSpacing: 1.5,
-    lineHeight: 44,
+    alignItems: 'center',
+    gap: 10,
   },
   authWordmark: {
     color: theme.colors.text,

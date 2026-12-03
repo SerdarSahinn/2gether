@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Dimensions,
-  Image,
   StyleSheet,
   Text,
   View,
@@ -16,6 +15,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandIcon } from './BrandIcon';
 import { theme } from '../constants/theme';
 
 const CURTAIN = '#151916';
@@ -321,15 +321,8 @@ export function SplashScreen({
         <Animated.View style={[styles.piece, styles.pieceRival, pieceRivalStyle]} />
 
         <Animated.View style={[styles.brandWrap, brandStyle]}>
-          <View style={styles.iconShell}>
-            <Image
-              source={require('../assets/icon.png')}
-              style={styles.icon}
-              resizeMode="cover"
-            />
-          </View>
           <View style={styles.wordRow}>
-            <Text style={styles.wordMint}>2</Text>
+            <BrandIcon size={48} />
             <Text style={styles.word}>GETHER</Text>
             <Text style={styles.reg}>®</Text>
           </View>
@@ -446,29 +439,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
   },
-  iconShell: {
-    width: 64,
-    height: 64,
-    borderRadius: 18,
-    overflow: 'hidden',
-    backgroundColor: MINT,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  icon: {
-    width: '100%',
-    height: '100%',
-  },
   wordRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  wordMint: {
-    color: MINT,
-    fontFamily: theme.fonts.displayBlack,
-    fontSize: 42,
-    letterSpacing: 1.5,
-    lineHeight: 44,
+    alignItems: 'center',
+    gap: 10,
   },
   word: {
     color: '#ffffff',
@@ -481,8 +455,9 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.55)',
     fontFamily: theme.fonts.bodySemiBold,
     fontSize: 12,
-    marginLeft: 2,
-    marginTop: 4,
+    marginLeft: -4,
+    marginTop: -12,
+    alignSelf: 'flex-start',
   },
   waiting: {
     position: 'absolute',
