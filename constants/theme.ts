@@ -24,6 +24,7 @@ export const theme = {
     bodyMedium: 'DMSans_500Medium',
     bodySemiBold: 'DMSans_600SemiBold',
     bodyBold: 'DMSans_700Bold',
+    bodyBlack: 'DMSans_900Black',
   },
   home: {
     panel: '#1d201e',

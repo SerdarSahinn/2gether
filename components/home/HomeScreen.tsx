@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CATEGORIES,
@@ -17,6 +18,26 @@ import {
 } from '../../constants/home';
 import { theme } from '../../constants/theme';
 import { GameArt } from './GameArt';
+
+/** Mint ✳ — Android’de dingbat emoji kutusu çıkmasın diye SVG. */
+function HelloSpark({ size = 28 }: { size?: number }) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Path
+        d="M12 2.2v19.6M2.2 12h19.6M5.2 5.2l13.6 13.6M18.8 5.2 5.2 18.8"
+        stroke={theme.colors.mint}
+        strokeWidth={2.4}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
 
 const TAG_COLOR: Record<string, string> = {
   green: '#b9d39a',
@@ -46,11 +67,13 @@ export function HomeScreen({ bottomPad = 110 }: Props) {
     <View style={styles.root}>
       <View style={[styles.topbar, { paddingTop: insets.top }]}>
         <View style={styles.topbarInner}>
-          <Pressable accessibilityRole="button" accessibilityLabel="2GETHER">
-            <Text style={styles.mobileBrand}>
-              2GETHER
-              <Text style={styles.mobileBrandSpark}>✦</Text>
-            </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="2GETHER"
+            style={styles.mobileBrandRow}
+          >
+            <Text style={styles.mobileBrand}>2GETHER</Text>
+            <Text style={styles.mobileBrandSpark}>✦</Text>
           </Pressable>
           <View style={styles.topbarActions}>
             <View style={styles.livePill}>
@@ -83,9 +106,11 @@ export function HomeScreen({ bottomPad = 110 }: Props) {
             <View style={styles.helloRow}>
               <Text style={styles.hello}>
                 Selam {firstName}
-                <Text style={styles.mint}>.</Text>
+                <Text style={styles.mintText}>.</Text>
               </Text>
-              <Text style={styles.helloSpark}>✳</Text>
+              <View style={styles.helloSpark} pointerEvents="none">
+                <HelloSpark size={28} />
+              </View>
             </View>
             <Text style={styles.welcomeSub}>
               Bir arkadaş, bir meydan okuma. Bugün kimi yeniyoruz?
@@ -354,15 +379,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  mobileBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   mobileBrand: {
     color: theme.colors.text,
-    fontFamily: theme.fonts.displayBlack,
+    fontFamily: theme.fonts.bodyBlack,
     fontSize: 25,
     letterSpacing: -1.6,
   },
   mobileBrandSpark: {
     color: theme.colors.mint,
+    fontFamily: theme.fonts.bodyBlack,
     fontSize: 27,
+    marginLeft: 2,
+    letterSpacing: 0,
   },
   topbarActions: {
     flexDirection: 'row',
@@ -435,10 +468,17 @@ const styles = StyleSheet.create({
   mint: {
     color: theme.colors.mint,
   },
-  helloSpark: {
+  mintText: {
     color: theme.colors.mint,
-    fontSize: 28,
+    fontFamily: theme.fonts.bodyBold,
+  },
+  helloSpark: {
     marginLeft: 10,
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
   },
   welcomeSub: {
     color: '#959b8f',
