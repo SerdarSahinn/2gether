@@ -1,11 +1,5 @@
-import { PlaceholderTab } from '../../components/home/PlaceholderTab';
+import { ExploreScreen } from '../../components/explore/ExploreScreen';
 
 export default function DiscoverScreen() {
-  return (
-    <PlaceholderTab
-      eyebrow="KEŞFET"
-      title="Yeni meydan okumalar"
-      body="Keşfet akışı bir sonraki dilimde. Şimdilik Oyun Alanı’ndan devam et."
-    />
-  );
+  return <ExploreScreen />;
 }

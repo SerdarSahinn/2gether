@@ -40,6 +40,20 @@ export const theme = {
     tabBar: '#1c211bec',
     tabBorder: '#35412d',
   },
+  /** Explore (.ex-*) — Figma Make explore.css tokens */
+  explore: {
+    mint: '#c3f180',
+    lilac: '#b9a2dc',
+    peach: '#dbb292',
+    sky: '#a4bbdf',
+    butter: '#e4cf7a',
+    panel: '#1d201e',
+    line: '#2d302d',
+    muted: '#8d938c',
+    ink: '#151716',
+    card: '#1d201c',
+    featureInk: '#1e2b15',
+  },
   spacing: {
     xs: 8,
     sm: 12,
