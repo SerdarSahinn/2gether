@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../constants/theme';
 
-export default function HomeScreen() {
+export default function SplashScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.atmosphere} pointerEvents="none" />
       <View style={styles.container}>
         <View style={styles.hero}>
           <View style={styles.wordmarkRow}>
-            <Text style={styles.brandLime}>2</Text>
+            <Text style={styles.brandMint}>2</Text>
             <Text style={styles.brand}>GETHER</Text>
           </View>
           <Text style={styles.subtitle}>İki kişi, aynı oda, kapışma zamanı.</Text>
@@ -18,13 +18,11 @@ export default function HomeScreen() {
 
         <Pressable
           onPress={() => router.push('/(auth)/login')}
-          style={({ pressed }) => [styles.ctaShadow, pressed && styles.ctaPressed]}
+          style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
           accessibilityRole="button"
           accessibilityLabel="Devam"
         >
-          <View style={styles.ctaFace}>
-            <Text style={styles.ctaLabel}>Devam</Text>
-          </View>
+          <Text style={styles.ctaLabel}>Devam</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -34,18 +32,16 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: theme.colors.backgroundDeep,
+    backgroundColor: theme.colors.background,
   },
   atmosphere: {
     position: 'absolute',
-    top: -40,
-    alignSelf: 'center',
-    left: '15%',
-    width: '70%',
-    height: 280,
-    borderRadius: 280,
-    backgroundColor: theme.colors.radialGlow,
-    opacity: 0.45,
+    top: -60,
+    right: -40,
+    width: 240,
+    height: 240,
+    borderRadius: 240,
+    backgroundColor: theme.colors.glow,
   },
   container: {
     flex: 1,
@@ -62,16 +58,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  brandLime: {
-    color: theme.colors.lime,
-    fontFamily: theme.fonts.displayItalic,
+  brandMint: {
+    color: theme.colors.mint,
+    fontFamily: theme.fonts.displayBlack,
     fontSize: 56,
     letterSpacing: 2,
     lineHeight: 58,
   },
   brand: {
     color: theme.colors.text,
-    fontFamily: theme.fonts.displayItalic,
+    fontFamily: theme.fonts.displayBlack,
     fontSize: 56,
     letterSpacing: 2,
     lineHeight: 58,
@@ -83,25 +79,19 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     maxWidth: 280,
   },
-  ctaShadow: {
-    backgroundColor: theme.colors.hardShadow,
-    borderRadius: theme.radius.md,
-    transform: [{ translateX: 3 }, { translateY: 3 }],
-  },
-  ctaFace: {
-    backgroundColor: theme.colors.lime,
+  cta: {
+    backgroundColor: theme.colors.mint,
     borderRadius: theme.radius.md,
     paddingVertical: 16,
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    transform: [{ translateX: -3 }, { translateY: -3 }],
   },
   ctaPressed: {
-    transform: [{ translateX: 1 }, { translateY: 1 }],
+    backgroundColor: theme.colors.mintPressed,
   },
   ctaLabel: {
-    color: theme.colors.ink,
+    color: theme.colors.background,
     fontFamily: theme.fonts.bodyBold,
     fontSize: 17,
     letterSpacing: 0.5,

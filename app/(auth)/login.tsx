@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 import {
-  Animated,
-  Easing,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,212 +12,422 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { theme } from '../../constants/theme';
 
+type AuthMode = 'login' | 'register' | 'forgot' | 'sent';
+
+const MODE_COPY: Record<
+  AuthMode,
+  { title: string; subtitle: string; cta: string }
+> = {
+  login: {
+    title: 'Giriş yap',
+    subtitle: 'Hesabınla devam et, rakibini bekleme.',
+    cta: 'Giriş yap',
+  },
+  register: {
+    title: 'Hesap oluştur',
+    subtitle: 'Birkaç saniye, sonra odaya düş.',
+    cta: 'Kayıt ol',
+  },
+  forgot: {
+    title: 'Şifremi unuttum',
+    subtitle: 'E-postana sıfırlama bağlantısı göndeririz.',
+    cta: 'Bağlantı gönder',
+  },
+  sent: {
+    title: 'Bağlantı gönderildi',
+    subtitle: 'Gelen kutunu kontrol et. Spam klasörüne de bak.',
+    cta: 'Girişe dön',
+  },
+};
+
 export default function LoginScreen() {
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(
-    null,
-  );
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const copy = MODE_COPY[mode];
+  const showAuthSwitch = mode === 'login' || mode === 'register';
+  const showName = mode === 'register';
+  const showPasswordField = mode === 'login' || mode === 'register';
+  const showForgotLink = mode === 'login';
+  const showTerms = mode === 'register';
+  const showSocial = showAuthSwitch;
+  const showGuest = showAuthSwitch;
 
   const flashNotice = (message: string) => {
     setNotice(message);
   };
 
+  const canSubmit = useMemo(() => {
+    if (mode === 'sent') return true;
+    if (!email.trim()) return false;
+    if (mode === 'forgot') return true;
+    if (!password) return false;
+    if (mode === 'register') {
+      if (!name.trim()) return false;
+      if (!acceptedTerms) return false;
+    }
+    return true;
+  }, [acceptedTerms, email, mode, name, password]);
+
+  const goHome = () => {
+    router.replace('/home');
+  };
+
   const handleSubmit = () => {
-    if (!email.trim() || !password) {
-      flashNotice('E-posta ve şifre gerekli.');
+    if (!canSubmit) return;
+
+    if (mode === 'forgot') {
+      setMode('sent');
+      setNotice(null);
       return;
     }
-    flashNotice('Giriş yakında — şimdilik UI.');
+
+    if (mode === 'sent') {
+      setMode('login');
+      setNotice(null);
+      return;
+    }
+
+    goHome();
   };
 
   return (
-    <View style={styles.root}>
-      <RadialBackground />
+    <View style={styles.authRoot}>
+      <View style={styles.authGlow} pointerEvents="none" />
 
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.authSafe} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
-          style={styles.flex}
+          style={styles.authFlex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={styles.authScroll}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             bounces={false}
           >
-            <View style={styles.header}>
-              <View style={styles.wordmarkRow}>
-                <Text style={styles.wordmarkLime}>2</Text>
-                <Text style={styles.wordmarkRest}>GETHER</Text>
-                <Text style={styles.wordmarkMark}>®</Text>
-              </View>
-              <Text style={styles.brandNote}>OYUN İKİ KİŞİLİK.</Text>
-            </View>
-
-            <View style={styles.intro}>
-              <Text style={styles.eyebrow}>HAZIRSAN BAŞLA</Text>
-              <Text style={styles.headline}>
-                Sen, ben.{'\n'}Bir de rekabet.
-              </Text>
-              <Text style={styles.lede}>
-                Hesabınla gir. Rakibini seç. Düdüğü çal.
-              </Text>
-            </View>
-
-            <MatchArtwork />
-
-            <View style={styles.fields}>
-              <Text style={styles.fieldLabel}>E-posta</Text>
-              <View
-                style={[
-                  styles.inputShell,
-                  focusedField === 'email' && styles.inputShellFocused,
-                ]}
-              >
-                <Ionicons
-                  name="mail-outline"
-                  size={18}
-                  color={
-                    focusedField === 'email'
-                      ? theme.colors.lime
-                      : theme.colors.mutedStrong
-                  }
-                />
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="ornek@mail.com"
-                  placeholderTextColor={theme.colors.mutedStrong}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  returnKeyType="next"
-                  onFocus={() => setFocusedField('email')}
-                  onBlur={() => setFocusedField(null)}
-                  style={styles.input}
-                />
+            <View style={styles.authPanel}>
+              <View style={styles.authHeader}>
+                <View style={styles.authWordmarkRow}>
+                  <Text style={styles.authWordmarkMint}>2</Text>
+                  <Text style={styles.authWordmark}>GETHER</Text>
+                </View>
+                <Text style={styles.authBrandNote}>OYUN İKİ KİŞİLİK.</Text>
               </View>
 
-              <Text style={styles.fieldLabel}>Şifre</Text>
-              <View
-                style={[
-                  styles.inputShell,
-                  focusedField === 'password' && styles.inputShellFocused,
-                ]}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={18}
-                  color={
-                    focusedField === 'password'
-                      ? theme.colors.lime
-                      : theme.colors.mutedStrong
-                  }
-                />
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="••••••••"
-                  placeholderTextColor={theme.colors.mutedStrong}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="password"
-                  textContentType="password"
-                  returnKeyType="done"
-                  onFocus={() => setFocusedField('password')}
-                  onBlur={() => setFocusedField(null)}
-                  style={styles.input}
-                />
-                <Pressable
-                  onPress={() => setShowPassword((v) => !v)}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'
-                  }
-                >
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color={theme.colors.muted}
+              {showAuthSwitch ? (
+                <View style={styles.authSwitch}>
+                  <SwitchTab
+                    label="Giriş yap"
+                    active={mode === 'login'}
+                    onPress={() => {
+                      setMode('login');
+                      setNotice(null);
+                    }}
                   />
-                </Pressable>
+                  <SwitchTab
+                    label="Hesap oluştur"
+                    active={mode === 'register'}
+                    onPress={() => {
+                      setMode('register');
+                      setNotice(null);
+                    }}
+                  />
+                </View>
+              ) : null}
+
+              <View style={styles.authFormHeader}>
+                <Text style={styles.authTitle}>{copy.title}</Text>
+                <Text style={styles.authSubtitle}>{copy.subtitle}</Text>
               </View>
+
+              {mode !== 'sent' ? (
+                <View style={styles.authFields}>
+                  {showName ? (
+                    <>
+                      <Text style={styles.authLabel}>Ad</Text>
+                      <View
+                        style={[
+                          styles.authInputShell,
+                          focusedField === 'name' && styles.authInputFocused,
+                        ]}
+                      >
+                        <Ionicons
+                          name="person-outline"
+                          size={18}
+                          color={
+                            focusedField === 'name'
+                              ? theme.colors.mint
+                              : theme.colors.mutedStrong
+                          }
+                        />
+                        <TextInput
+                          value={name}
+                          onChangeText={setName}
+                          placeholder="Adın"
+                          placeholderTextColor={theme.colors.mutedStrong}
+                          autoCapitalize="words"
+                          autoCorrect={false}
+                          autoComplete="name"
+                          textContentType="name"
+                          returnKeyType="next"
+                          onFocus={() => setFocusedField('name')}
+                          onBlur={() => setFocusedField(null)}
+                          style={styles.authInput}
+                        />
+                      </View>
+                    </>
+                  ) : null}
+
+                  <Text style={styles.authLabel}>E-posta</Text>
+                  <View
+                    style={[
+                      styles.authInputShell,
+                      focusedField === 'email' && styles.authInputFocused,
+                    ]}
+                  >
+                    <Ionicons
+                      name="mail-outline"
+                      size={18}
+                      color={
+                        focusedField === 'email'
+                          ? theme.colors.mint
+                          : theme.colors.mutedStrong
+                      }
+                    />
+                    <TextInput
+                      value={email}
+                      onChangeText={setEmail}
+                      placeholder="ornek@mail.com"
+                      placeholderTextColor={theme.colors.mutedStrong}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="email"
+                      textContentType="emailAddress"
+                      returnKeyType={showPasswordField ? 'next' : 'done'}
+                      onFocus={() => setFocusedField('email')}
+                      onBlur={() => setFocusedField(null)}
+                      style={styles.authInput}
+                    />
+                  </View>
+
+                  {showPasswordField ? (
+                    <>
+                      <Text style={styles.authLabel}>Şifre</Text>
+                      <View
+                        style={[
+                          styles.authInputShell,
+                          focusedField === 'password' && styles.authInputFocused,
+                        ]}
+                      >
+                        <Ionicons
+                          name="lock-closed-outline"
+                          size={18}
+                          color={
+                            focusedField === 'password'
+                              ? theme.colors.mint
+                              : theme.colors.mutedStrong
+                          }
+                        />
+                        <TextInput
+                          value={password}
+                          onChangeText={setPassword}
+                          placeholder="••••••••"
+                          placeholderTextColor={theme.colors.mutedStrong}
+                          secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete={
+                            mode === 'login' ? 'password' : 'new-password'
+                          }
+                          textContentType={
+                            mode === 'login' ? 'password' : 'newPassword'
+                          }
+                          returnKeyType="done"
+                          onFocus={() => setFocusedField('password')}
+                          onBlur={() => setFocusedField(null)}
+                          style={styles.authInput}
+                        />
+                        <Pressable
+                          onPress={() => setShowPassword((v) => !v)}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'
+                          }
+                        >
+                          <Ionicons
+                            name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                            size={20}
+                            color={theme.colors.muted}
+                          />
+                        </Pressable>
+                      </View>
+                    </>
+                  ) : null}
+                </View>
+              ) : (
+                <View style={styles.authSentCard}>
+                  <Ionicons
+                    name="mail-open-outline"
+                    size={36}
+                    color={theme.colors.mint}
+                  />
+                  <Text style={styles.authSentEmail}>{email.trim()}</Text>
+                </View>
+              )}
+
+              {showForgotLink ? (
+                <Pressable
+                  onPress={() => {
+                    setMode('forgot');
+                    setNotice(null);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Şifreni mi unuttun?"
+                  style={styles.authForgotWrap}
+                >
+                  <Text style={styles.authForgot}>Şifreni mi unuttun?</Text>
+                </Pressable>
+              ) : null}
+
+              {mode === 'forgot' ? (
+                <Pressable
+                  onPress={() => {
+                    setMode('login');
+                    setNotice(null);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Girişe dön"
+                  style={styles.authForgotWrap}
+                >
+                  <Text style={styles.authForgot}>Girişe dön</Text>
+                </Pressable>
+              ) : null}
+
+              {showTerms ? (
+                <Pressable
+                  onPress={() => setAcceptedTerms((v) => !v)}
+                  style={styles.authTermsRow}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: acceptedTerms }}
+                  accessibilityLabel="Kullanım şartlarını kabul et"
+                >
+                  <View
+                    style={[
+                      styles.authCheckbox,
+                      acceptedTerms && styles.authCheckboxOn,
+                    ]}
+                  >
+                    {acceptedTerms ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={14}
+                        color={theme.colors.background}
+                      />
+                    ) : null}
+                  </View>
+                  <Text style={styles.authTermsText}>
+                    <Text
+                      style={styles.authTermsLink}
+                      onPress={() =>
+                        flashNotice('Kullanım şartları yakında.')
+                      }
+                    >
+                      Kullanım şartları
+                    </Text>
+                    {' ve '}
+                    <Text
+                      style={styles.authTermsLink}
+                      onPress={() =>
+                        flashNotice('Gizlilik politikası yakında.')
+                      }
+                    >
+                      gizlilik politikası
+                    </Text>
+                    ’nı kabul ediyorum.
+                  </Text>
+                </Pressable>
+              ) : null}
 
               <Pressable
-                onPress={() => flashNotice('Şifre sıfırlama yakında.')}
-                hitSlop={8}
+                onPress={handleSubmit}
+                disabled={!canSubmit}
+                style={({ pressed }) => [
+                  styles.authCta,
+                  !canSubmit && styles.authCtaDisabled,
+                  pressed && canSubmit && styles.authCtaPressed,
+                ]}
                 accessibilityRole="button"
-                accessibilityLabel="Şifreni mi unuttun?"
-                style={styles.forgotWrap}
+                accessibilityLabel={copy.cta}
               >
-                <Text style={styles.forgotLink}>Şifreni mi unuttun?</Text>
+                <Text style={styles.authCtaLabel}>{copy.cta}</Text>
               </Pressable>
-            </View>
 
-            <Pressable
-              onPress={handleSubmit}
-              style={({ pressed }) => [
-                styles.ctaShadow,
-                pressed && styles.ctaPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Oyuna katıl"
-            >
-              <View style={styles.ctaFace}>
-                <Text style={styles.ctaLabel}>Oyuna katıl</Text>
-              </View>
-            </Pressable>
+              {notice ? (
+                <View style={styles.authNotice} accessibilityLiveRegion="polite">
+                  <Text style={styles.authNoticeText}>{notice}</Text>
+                </View>
+              ) : null}
 
-            {notice ? (
-              <View style={styles.notice} accessibilityLiveRegion="polite">
-                <Text style={styles.noticeText}>{notice}</Text>
-              </View>
-            ) : null}
+              {showSocial ? (
+                <>
+                  <View style={styles.authDivider}>
+                    <View style={styles.authDividerLine} />
+                    <Text style={styles.authDividerText}>VEYA</Text>
+                    <View style={styles.authDividerLine} />
+                  </View>
 
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>veya</Text>
-              <View style={styles.dividerLine} />
-            </View>
+                  <View style={styles.authSocialRow}>
+                    <SocialButton
+                      label="Google"
+                      icon="logo-google"
+                      onPress={() =>
+                        flashNotice('Google ile giriş yakında.')
+                      }
+                    />
+                    <SocialButton
+                      label="Apple"
+                      icon="logo-apple"
+                      onPress={() =>
+                        flashNotice('Apple ile giriş yakında.')
+                      }
+                    />
+                  </View>
+                </>
+              ) : null}
 
-            <View style={styles.socialRow}>
-              <SocialButton
-                label="Google"
-                icon="logo-google"
-                onPress={() => flashNotice('Google ile giriş yakında.')}
-              />
-              <SocialButton
-                label="Apple"
-                icon="logo-apple"
-                onPress={() => flashNotice('Apple ile giriş yakında.')}
-              />
-            </View>
+              {showGuest ? (
+                <Pressable
+                  onPress={goHome}
+                  style={({ pressed }) => [
+                    styles.authGuest,
+                    pressed && styles.authGuestPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Üye olmadan keşfet"
+                >
+                  <Text style={styles.authGuestLabel}>Üye olmadan keşfet</Text>
+                </Pressable>
+              ) : null}
 
-            <Pressable
-              onPress={() => flashNotice('Kayıt ekranı yakında.')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Aramıza katıl"
-              style={styles.registerWrap}
-            >
-              <Text style={styles.registerText}>
-                Hesabın yok mu?{' '}
-                <Text style={styles.registerAccent}>Aramıza katıl</Text>
+              <Text style={styles.authDemoNote}>
+                Demo UI — gerçek auth / OAuth henüz yok.
               </Text>
-            </Pressable>
-
-            <Text style={styles.footer}>2GETHER · İki kişilik oyun</Text>
+              <Text style={styles.authFooter}>2GETHER · İki kişilik oyun</Text>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -226,106 +435,32 @@ export default function LoginScreen() {
   );
 }
 
-function RadialBackground() {
+function SwitchTab({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
   return (
-    <View style={styles.radialRoot} pointerEvents="none">
-      <View style={styles.radialDeep} />
-      <View style={styles.radialMid} />
-      <View style={styles.radialGlow} />
-    </View>
-  );
-}
-
-function MatchArtwork() {
-  const float = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(float, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [float]);
-
-  const translateY = float.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -8],
-  });
-
-  return (
-    <View style={styles.matchBlock}>
-      <View style={styles.matchRow}>
-        <View style={[styles.playerChip, styles.playerChipLime]}>
-          <Text style={styles.playerChipLabelLime}>SEN</Text>
-        </View>
-        <Text style={styles.vsLabel}>VS</Text>
-        <View style={[styles.playerChip, styles.playerChipCoral]}>
-          <Text style={styles.playerChipLabelCoral}>RAKİBİN</Text>
-        </View>
-      </View>
-
-      <Animated.View
-        style={[styles.ballWrap, { transform: [{ translateY }] }]}
+    <Pressable
+      onPress={onPress}
+      style={[styles.authSwitchTab, active && styles.authSwitchTabActive]}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={label}
+    >
+      <Text
+        style={[
+          styles.authSwitchLabel,
+          active && styles.authSwitchLabelActive,
+        ]}
       >
-        <FootballSvg />
-      </Animated.View>
-
-      <Text style={styles.matchCaption}>İLK DÜDÜK: FUTBOL</Text>
-    </View>
-  );
-}
-
-function FootballSvg() {
-  return (
-    <Svg width={72} height={72} viewBox="0 0 72 72">
-      <Circle cx={36} cy={36} r={34} fill={theme.colors.text} />
-      <Circle
-        cx={36}
-        cy={36}
-        r={34}
-        fill="none"
-        stroke={theme.colors.ink}
-        strokeWidth={2}
-      />
-      <Path
-        d="M36 18 L46 26 L42 38 L30 38 L26 26 Z"
-        fill={theme.colors.ink}
-      />
-      <Path
-        d="M26 26 L18 30 L22 42 L30 38 Z"
-        fill={theme.colors.ink}
-        opacity={0.85}
-      />
-      <Path
-        d="M46 26 L54 30 L50 42 L42 38 Z"
-        fill={theme.colors.ink}
-        opacity={0.85}
-      />
-      <Path
-        d="M30 38 L22 42 L28 54 L36 48 L42 38 Z"
-        fill={theme.colors.ink}
-        opacity={0.7}
-      />
-      <Path
-        d="M42 38 L50 42 L44 54 L36 48 Z"
-        fill={theme.colors.ink}
-        opacity={0.7}
-      />
-      <Ellipse cx={36} cy={58} rx={10} ry={3} fill={theme.colors.ink} opacity={0.15} />
-    </Svg>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -342,185 +477,131 @@ function SocialButton({
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
-        styles.socialBtn,
-        pressed && styles.socialBtnPressed,
+        styles.authSocialBtn,
+        pressed && styles.authSocialBtnPressed,
       ]}
       accessibilityRole="button"
       accessibilityLabel={`${label} ile devam et`}
     >
       <Ionicons name={icon} size={18} color={theme.colors.text} />
-      <Text style={styles.socialLabel}>{label}</Text>
+      <Text style={styles.authSocialLabel}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  authRoot: {
     flex: 1,
-    backgroundColor: theme.colors.backgroundDeep,
+    backgroundColor: theme.colors.background,
   },
-  radialRoot: {
-    ...StyleSheet.absoluteFill,
-    overflow: 'hidden',
-  },
-  radialDeep: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: theme.colors.backgroundDeep,
-  },
-  radialMid: {
+  authGlow: {
     position: 'absolute',
-    top: '18%',
-    left: '10%',
-    width: '80%',
-    height: '55%',
-    borderRadius: 999,
-    backgroundColor: theme.colors.backgroundMid,
-    opacity: 0.9,
+    top: -80,
+    left: -40,
+    width: 280,
+    height: 280,
+    borderRadius: 280,
+    backgroundColor: theme.colors.glow,
   },
-  radialGlow: {
-    position: 'absolute',
-    top: '8%',
-    alignSelf: 'center',
-    left: '20%',
-    width: '60%',
-    height: '40%',
-    borderRadius: 999,
-    backgroundColor: theme.colors.radialGlow,
-    opacity: 0.55,
-  },
-  safe: {
+  authSafe: {
     flex: 1,
   },
-  flex: {
+  authFlex: {
     flex: 1,
   },
-  scrollContent: {
+  authScroll: {
     flexGrow: 1,
     paddingHorizontal: 24,
     paddingTop: 20,
-    paddingBottom: 28,
+    paddingBottom: 32,
   },
-  header: {
+  authPanel: {
+    flexGrow: 1,
+    maxWidth: 440,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  authHeader: {
     gap: 6,
     marginBottom: 28,
   },
-  wordmarkRow: {
+  authWordmarkRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  wordmarkLime: {
-    color: theme.colors.lime,
-    fontFamily: theme.fonts.displayItalic,
+  authWordmarkMint: {
+    color: theme.colors.mint,
+    fontFamily: theme.fonts.displayBlack,
     fontSize: 42,
-    letterSpacing: 1,
+    letterSpacing: 1.5,
     lineHeight: 44,
   },
-  wordmarkRest: {
+  authWordmark: {
     color: theme.colors.text,
-    fontFamily: theme.fonts.displayItalic,
+    fontFamily: theme.fonts.displayBlack,
     fontSize: 42,
-    letterSpacing: 1,
+    letterSpacing: 1.5,
     lineHeight: 44,
   },
-  wordmarkMark: {
-    color: theme.colors.muted,
-    fontFamily: theme.fonts.bodyMedium,
-    fontSize: 12,
-    marginTop: 6,
-    marginLeft: 2,
-  },
-  brandNote: {
+  authBrandNote: {
     color: theme.colors.muted,
     fontFamily: theme.fonts.bodySemiBold,
     fontSize: 11,
     letterSpacing: 2.4,
   },
-  intro: {
-    gap: 10,
+  authSwitch: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 24,
+    backgroundColor: theme.colors.surfaceSoft,
+    borderRadius: theme.radius.md,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  authSwitchTab: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: theme.radius.sm,
+    alignItems: 'center',
+  },
+  authSwitchTabActive: {
+    backgroundColor: 'rgba(195, 241, 128, 0.14)',
+  },
+  authSwitchLabel: {
+    color: theme.colors.muted,
+    fontFamily: theme.fonts.bodySemiBold,
+    fontSize: 14,
+  },
+  authSwitchLabelActive: {
+    color: theme.colors.mint,
+  },
+  authFormHeader: {
+    gap: 8,
     marginBottom: 22,
   },
-  eyebrow: {
-    color: theme.colors.lime,
-    fontFamily: theme.fonts.bodySemiBold,
-    fontSize: 11,
-    letterSpacing: 2.2,
-  },
-  headline: {
+  authTitle: {
     color: theme.colors.text,
-    fontFamily: theme.fonts.displayItalic,
-    fontSize: 40,
-    lineHeight: 42,
-    letterSpacing: 0.2,
+    fontFamily: theme.fonts.display,
+    fontSize: 34,
+    letterSpacing: 0.4,
   },
-  lede: {
+  authSubtitle: {
     color: theme.colors.muted,
     fontFamily: theme.fonts.body,
     fontSize: 15,
     lineHeight: 22,
-    maxWidth: 300,
   },
-  matchBlock: {
-    alignItems: 'center',
-    gap: 14,
-    marginBottom: 28,
-    paddingVertical: 8,
-  },
-  matchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  playerChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1.5,
-  },
-  playerChipLime: {
-    borderColor: theme.colors.lime,
-    backgroundColor: 'rgba(213, 251, 117, 0.08)',
-  },
-  playerChipCoral: {
-    borderColor: theme.colors.coral,
-    backgroundColor: 'rgba(255, 137, 119, 0.08)',
-  },
-  playerChipLabelLime: {
-    color: theme.colors.lime,
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 12,
-    letterSpacing: 1.6,
-  },
-  playerChipLabelCoral: {
-    color: theme.colors.coral,
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 12,
-    letterSpacing: 1.6,
-  },
-  vsLabel: {
-    color: theme.colors.text,
-    fontFamily: theme.fonts.displayBlack,
-    fontSize: 18,
-    letterSpacing: 1,
-  },
-  ballWrap: {
-    marginTop: 4,
-  },
-  matchCaption: {
-    color: theme.colors.muted,
-    fontFamily: theme.fonts.bodySemiBold,
-    fontSize: 11,
-    letterSpacing: 2,
-  },
-  fields: {
+  authFields: {
     gap: 8,
   },
-  fieldLabel: {
+  authLabel: {
     color: theme.colors.muted,
     fontFamily: theme.fonts.bodyMedium,
     fontSize: 13,
     marginTop: 6,
   },
-  inputShell: {
+  authInputShell: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -531,87 +612,116 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: Platform.OS === 'ios' ? 14 : 10,
   },
-  inputShellFocused: {
+  authInputFocused: {
     borderColor: theme.colors.borderFocus,
-    backgroundColor: 'rgba(213, 251, 117, 0.05)',
+    backgroundColor: 'rgba(195, 241, 128, 0.05)',
   },
-  input: {
+  authInput: {
     flex: 1,
     color: theme.colors.text,
     fontFamily: theme.fonts.body,
     fontSize: 16,
     paddingVertical: 0,
   },
-  forgotWrap: {
+  authForgotWrap: {
     alignSelf: 'flex-end',
-    marginTop: 4,
+    marginTop: 12,
   },
-  forgotLink: {
-    color: theme.colors.lime,
+  authForgot: {
+    color: theme.colors.mint,
     fontFamily: theme.fonts.bodyMedium,
     fontSize: 13,
   },
-  ctaShadow: {
-    marginTop: 24,
-    backgroundColor: theme.colors.hardShadow,
-    borderRadius: theme.radius.md,
-    transform: [{ translateX: 3 }, { translateY: 3 }],
+  authTermsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginTop: 18,
   },
-  ctaFace: {
-    backgroundColor: theme.colors.lime,
+  authCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  authCheckboxOn: {
+    backgroundColor: theme.colors.mint,
+    borderColor: theme.colors.mint,
+  },
+  authTermsText: {
+    flex: 1,
+    color: theme.colors.muted,
+    fontFamily: theme.fonts.body,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  authTermsLink: {
+    color: theme.colors.mint,
+    fontFamily: theme.fonts.bodySemiBold,
+  },
+  authCta: {
+    marginTop: 24,
+    backgroundColor: theme.colors.mint,
     borderRadius: theme.radius.md,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    transform: [{ translateX: -3 }, { translateY: -3 }],
   },
-  ctaPressed: {
-    transform: [{ translateX: 1 }, { translateY: 1 }],
+  authCtaPressed: {
+    backgroundColor: theme.colors.mintPressed,
   },
-  ctaLabel: {
-    color: theme.colors.ink,
+  authCtaDisabled: {
+    opacity: 0.4,
+  },
+  authCtaLabel: {
+    color: theme.colors.background,
     fontFamily: theme.fonts.bodyBold,
     fontSize: 16,
     letterSpacing: 0.4,
   },
-  notice: {
+  authNotice: {
     marginTop: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: theme.radius.sm,
-    backgroundColor: 'rgba(213, 251, 117, 0.1)',
+    backgroundColor: 'rgba(195, 241, 128, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(213, 251, 117, 0.25)',
+    borderColor: 'rgba(195, 241, 128, 0.25)',
   },
-  noticeText: {
-    color: theme.colors.lime,
+  authNoticeText: {
+    color: theme.colors.mint,
     fontFamily: theme.fonts.bodyMedium,
     fontSize: 13,
     textAlign: 'center',
   },
-  dividerRow: {
+  authDivider: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     marginTop: 28,
     marginBottom: 16,
   },
-  dividerLine: {
+  authDividerLine: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
     backgroundColor: theme.colors.border,
   },
-  dividerText: {
+  authDividerText: {
     color: theme.colors.mutedStrong,
-    fontFamily: theme.fonts.bodyMedium,
-    fontSize: 12,
-    letterSpacing: 0.4,
+    fontFamily: theme.fonts.bodySemiBold,
+    fontSize: 11,
+    letterSpacing: 1.2,
   },
-  socialRow: {
+  authSocialRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  socialBtn: {
+  authSocialBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -621,35 +731,60 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: theme.colors.backgroundAlt,
   },
-  socialBtnPressed: {
+  authSocialBtnPressed: {
     opacity: 0.75,
   },
-  socialLabel: {
+  authSocialLabel: {
     color: theme.colors.text,
     fontFamily: theme.fonts.bodySemiBold,
     fontSize: 14,
   },
-  registerWrap: {
-    marginTop: 24,
+  authGuest: {
+    marginTop: 20,
     alignItems: 'center',
+    paddingVertical: 12,
   },
-  registerText: {
-    color: theme.colors.muted,
-    fontFamily: theme.fonts.body,
-    fontSize: 14,
+  authGuestPressed: {
+    opacity: 0.7,
   },
-  registerAccent: {
-    color: theme.colors.lime,
+  authGuestLabel: {
+    color: theme.colors.text,
     fontFamily: theme.fonts.bodySemiBold,
+    fontSize: 15,
+    textDecorationLine: 'underline',
+    textDecorationColor: 'rgba(255,255,255,0.35)',
   },
-  footer: {
-    marginTop: 28,
+  authDemoNote: {
+    marginTop: 22,
+    textAlign: 'center',
+    color: theme.colors.mutedStrong,
+    fontFamily: theme.fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  authFooter: {
+    marginTop: 10,
     textAlign: 'center',
     color: theme.colors.mutedStrong,
     fontFamily: theme.fonts.body,
     fontSize: 11,
     letterSpacing: 0.6,
+  },
+  authSentCard: {
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSoft,
+  },
+  authSentEmail: {
+    color: theme.colors.text,
+    fontFamily: theme.fonts.bodySemiBold,
+    fontSize: 15,
   },
 });

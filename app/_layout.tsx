@@ -1,14 +1,13 @@
 import {
   BarlowCondensed_700Bold,
   BarlowCondensed_800ExtraBold,
-  BarlowCondensed_800ExtraBold_Italic,
 } from '@expo-google-fonts/barlow-condensed';
 import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-} from '@expo-google-fonts/manrope';
+  DMSans_400Regular,
+  DMSans_500Medium,
+  DMSans_600SemiBold,
+  DMSans_700Bold,
+} from '@expo-google-fonts/dm-sans';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -19,11 +18,10 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     BarlowCondensed_700Bold,
     BarlowCondensed_800ExtraBold,
-    BarlowCondensed_800ExtraBold_Italic,
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
   });
 
   if (!fontsLoaded) {
@@ -31,12 +29,12 @@ export default function RootLayout() {
       <View
         style={{
           flex: 1,
-          backgroundColor: theme.colors.backgroundDeep,
+          backgroundColor: theme.colors.background,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <ActivityIndicator color={theme.colors.lime} />
+        <ActivityIndicator color={theme.colors.mint} />
       </View>
     );
   }
@@ -47,7 +45,7 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: theme.colors.screen },
+          contentStyle: { backgroundColor: theme.colors.background },
           animation: 'fade',
         }}
       />
