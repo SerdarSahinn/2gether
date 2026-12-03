@@ -105,7 +105,7 @@ export default function LoginScreen() {
   }, [acceptedTerms, email, mode, name, password]);
 
   const goHome = () => {
-    router.replace('/home');
+    router.replace('/(app)');
   };
 
   const handleSubmit = () => {

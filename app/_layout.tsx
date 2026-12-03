@@ -2,6 +2,7 @@ import 'react-native-gesture-handler';
 import {
   BarlowCondensed_700Bold,
   BarlowCondensed_800ExtraBold,
+  BarlowCondensed_800ExtraBold_Italic,
 } from '@expo-google-fonts/barlow-condensed';
 import {
   DMSans_400Regular,
@@ -19,6 +20,7 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     BarlowCondensed_700Bold,
     BarlowCondensed_800ExtraBold,
+    BarlowCondensed_800ExtraBold_Italic,
     DMSans_400Regular,
     DMSans_500Medium,
     DMSans_600SemiBold,
