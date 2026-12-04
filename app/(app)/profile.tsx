@@ -1,11 +1,5 @@
-import { PlaceholderTab } from '../../components/home/PlaceholderTab';
+import { ProfileScreen } from '../../components/profile/ProfileScreen';
 
-export default function ProfileScreen() {
-  return (
-    <PlaceholderTab
-      eyebrow="PROFİL"
-      title="Profilim"
-      body="İstatistik, rozet ve ayarlar sonraki dilimde. Misafir oturumu için yer tutucu."
-    />
-  );
+export default function ProfileRoute() {
+  return <ProfileScreen />;
 }
