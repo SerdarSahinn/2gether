@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -30,6 +31,7 @@ import {
   SplashScreen,
 } from '../../components/SplashScreen';
 import { theme } from '../../constants/theme';
+import { useAuth } from '../../contexts/AuthContext';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'sent';
 
@@ -60,6 +62,7 @@ const MODE_COPY: Record<
 };
 
 export default function LoginScreen() {
+  const { signIn, signUp, resetPassword, enterAsGuest } = useAuth();
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -68,6 +71,8 @@ export default function LoginScreen() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
   const [openingSeen, setOpeningSeen] = useState(false);
   const [splashKey, setSplashKey] = useState(0);
@@ -89,10 +94,12 @@ export default function LoginScreen() {
   const showGuest = showAuthSwitch;
 
   const flashNotice = (message: string) => {
+    setErrorNotice(null);
     setNotice(message);
   };
 
   const canSubmit = useMemo(() => {
+    if (submitting) return false;
     if (mode === 'sent') return true;
     if (!email.trim()) return false;
     if (mode === 'forgot') return true;
@@ -102,28 +109,72 @@ export default function LoginScreen() {
       if (!acceptedTerms) return false;
     }
     return true;
-  }, [acceptedTerms, email, mode, name, password]);
+  }, [acceptedTerms, email, mode, name, password, submitting]);
 
   const goHome = () => {
     router.replace('/(app)');
   };
 
-  const handleSubmit = () => {
-    if (!canSubmit) return;
+  const handleGuest = () => {
+    enterAsGuest();
+    goHome();
+  };
 
-    if (mode === 'forgot') {
-      setMode('sent');
-      setNotice(null);
-      return;
-    }
+  const handleSubmit = async () => {
+    if (!canSubmit || submitting) return;
 
     if (mode === 'sent') {
       setMode('login');
       setNotice(null);
+      setErrorNotice(null);
       return;
     }
 
-    goHome();
+    setSubmitting(true);
+    setNotice(null);
+    setErrorNotice(null);
+
+    try {
+      if (mode === 'forgot') {
+        const { error } = await resetPassword(email);
+        if (error) {
+          setErrorNotice(error);
+          return;
+        }
+        setMode('sent');
+        return;
+      }
+
+      if (mode === 'register') {
+        const { error, needsEmailConfirm } = await signUp(
+          email,
+          password,
+          name,
+        );
+        if (error) {
+          setErrorNotice(error);
+          return;
+        }
+        if (needsEmailConfirm) {
+          setMode('sent');
+          setNotice(
+            'Hesabın oluşturuldu. E-postanı doğrula, sonra giriş yap.',
+          );
+          return;
+        }
+        goHome();
+        return;
+      }
+
+      const { error } = await signIn(email, password);
+      if (error) {
+        setErrorNotice(error);
+        return;
+      }
+      goHome();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSplashReveal = useCallback(() => {
@@ -209,6 +260,7 @@ export default function LoginScreen() {
                     onPress={() => {
                       setMode('login');
                       setNotice(null);
+                      setErrorNotice(null);
                     }}
                   />
                   <SwitchTab
@@ -217,6 +269,7 @@ export default function LoginScreen() {
                     onPress={() => {
                       setMode('register');
                       setNotice(null);
+                      setErrorNotice(null);
                     }}
                   />
                 </View>
@@ -369,6 +422,7 @@ export default function LoginScreen() {
                   onPress={() => {
                     setMode('forgot');
                     setNotice(null);
+                    setErrorNotice(null);
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
@@ -384,6 +438,7 @@ export default function LoginScreen() {
                   onPress={() => {
                     setMode('login');
                     setNotice(null);
+                    setErrorNotice(null);
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
@@ -440,7 +495,9 @@ export default function LoginScreen() {
               ) : null}
 
               <Pressable
-                onPress={handleSubmit}
+                onPress={() => {
+                  void handleSubmit();
+                }}
                 disabled={!canSubmit}
                 style={({ pressed }) => [
                   styles.authCta,
@@ -450,8 +507,23 @@ export default function LoginScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={copy.cta}
               >
-                <Text style={styles.authCtaLabel}>{copy.cta}</Text>
+                {submitting ? (
+                  <ActivityIndicator color={theme.colors.background} />
+                ) : (
+                  <Text style={styles.authCtaLabel}>{copy.cta}</Text>
+                )}
               </Pressable>
+
+              {errorNotice ? (
+                <View
+                  style={[styles.authNotice, styles.authNoticeError]}
+                  accessibilityLiveRegion="polite"
+                >
+                  <Text style={[styles.authNoticeText, styles.authNoticeErrorText]}>
+                    {errorNotice}
+                  </Text>
+                </View>
+              ) : null}
 
               {notice ? (
                 <View style={styles.authNotice} accessibilityLiveRegion="polite">
@@ -471,6 +543,7 @@ export default function LoginScreen() {
                     <SocialButton
                       label="Google"
                       icon="logo-google"
+                      disabled
                       onPress={() =>
                         flashNotice('Google ile giriş yakında.')
                       }
@@ -478,6 +551,7 @@ export default function LoginScreen() {
                     <SocialButton
                       label="Apple"
                       icon="logo-apple"
+                      disabled
                       onPress={() =>
                         flashNotice('Apple ile giriş yakında.')
                       }
@@ -488,7 +562,7 @@ export default function LoginScreen() {
 
               {showGuest ? (
                 <Pressable
-                  onPress={goHome}
+                  onPress={handleGuest}
                   style={({ pressed }) => [
                     styles.authGuest,
                     pressed && styles.authGuestPressed,
@@ -500,9 +574,6 @@ export default function LoginScreen() {
                 </Pressable>
               ) : null}
 
-              <Text style={styles.authDemoNote}>
-                Demo UI — gerçek auth / OAuth henüz yok.
-              </Text>
               <Text style={styles.authFooter}>2GETHER · İki kişilik oyun</Text>
 
               {!splashVisible ? (
@@ -570,23 +641,43 @@ function SocialButton({
   label,
   icon,
   onPress,
+  disabled,
 }: {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   onPress: () => void;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.authSocialBtn,
-        pressed && styles.authSocialBtnPressed,
+        disabled && styles.authSocialBtnDisabled,
+        pressed && !disabled && styles.authSocialBtnPressed,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${label} ile devam et`}
+      accessibilityState={{ disabled: !!disabled }}
+      accessibilityLabel={
+        disabled
+          ? `${label} ile giriş yakında`
+          : `${label} ile devam et`
+      }
     >
-      <Ionicons name={icon} size={18} color={theme.colors.text} />
-      <Text style={styles.authSocialLabel}>{label}</Text>
+      <Ionicons
+        name={icon}
+        size={18}
+        color={disabled ? theme.colors.mutedStrong : theme.colors.text}
+      />
+      <Text
+        style={[
+          styles.authSocialLabel,
+          disabled && styles.authSocialLabelDisabled,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -795,6 +886,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
+  authNoticeError: {
+    backgroundColor: 'rgba(220, 80, 80, 0.12)',
+    borderColor: 'rgba(220, 80, 80, 0.35)',
+  },
+  authNoticeErrorText: {
+    color: '#f0a0a0',
+  },
   authDivider: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -832,10 +930,16 @@ const styles = StyleSheet.create({
   authSocialBtnPressed: {
     opacity: 0.75,
   },
+  authSocialBtnDisabled: {
+    opacity: 0.45,
+  },
   authSocialLabel: {
     color: theme.colors.text,
     fontFamily: theme.fonts.bodySemiBold,
     fontSize: 14,
+  },
+  authSocialLabelDisabled: {
+    color: theme.colors.mutedStrong,
   },
   authGuest: {
     marginTop: 20,
@@ -852,16 +956,8 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
     textDecorationColor: 'rgba(255,255,255,0.35)',
   },
-  authDemoNote: {
-    marginTop: 22,
-    textAlign: 'center',
-    color: theme.colors.mutedStrong,
-    fontFamily: theme.fonts.body,
-    fontSize: 12,
-    lineHeight: 18,
-  },
   authFooter: {
-    marginTop: 10,
+    marginTop: 22,
     textAlign: 'center',
     color: theme.colors.mutedStrong,
     fontFamily: theme.fonts.body,

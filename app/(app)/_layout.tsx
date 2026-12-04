@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { ColorValue, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../../contexts/AuthContext';
 import { theme } from '../../constants/theme';
 
 function tint(color: ColorValue) {
@@ -20,9 +21,11 @@ function TabIcon({ color, name }: TabIconProps) {
 function ProfileTabIcon({
   color,
   focused,
+  initial,
 }: {
   color: ColorValue;
   focused: boolean;
+  initial: string;
 }) {
   const resolved = tint(color);
   return (
@@ -33,13 +36,18 @@ function ProfileTabIcon({
         focused && styles.profileIconActive,
       ]}
     >
-      <Text style={[styles.profileIconText, { color: resolved }]}>D</Text>
+      <Text style={[styles.profileIconText, { color: resolved }]}>{initial}</Text>
     </View>
   );
 }
 
 export default function AppLayout() {
   const insets = useSafeAreaInsets();
+  const { profile, isGuest } = useAuth();
+  const profileInitial = (
+    profile?.display_name?.trim()?.[0] ||
+    (isGuest ? 'M' : 'D')
+  ).toUpperCase();
 
   return (
     <Tabs
@@ -114,7 +122,11 @@ export default function AppLayout() {
         options={{
           title: 'Profil',
           tabBarIcon: ({ color, focused }) => (
-            <ProfileTabIcon color={color} focused={focused} />
+            <ProfileTabIcon
+              color={color}
+              focused={focused}
+              initial={profileInitial}
+            />
           ),
         }}
       />

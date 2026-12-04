@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../../contexts/AuthContext';
 import { theme } from '../../constants/theme';
 
 type Props = {
@@ -29,8 +30,10 @@ export function ProfileSettingsModal({
   onNotify,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { signOut, clearGuest, session } = useAuth();
   const [name, setName] = useState(profileName);
   const [bio, setBio] = useState(motto);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   function submit() {
     const nextName = name.trim() || 'Demir Yılmaz';
@@ -39,9 +42,19 @@ export function ProfileSettingsModal({
     onClose();
   }
 
-  function logout() {
-    onClose();
-    router.replace('/(auth)/login');
+  async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      clearGuest();
+      if (session) {
+        await signOut();
+      }
+      onClose();
+      router.replace('/(auth)/login');
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   return (
@@ -118,13 +131,18 @@ export function ProfileSettingsModal({
           </Text>
 
           <Pressable
-            style={styles.secondary}
-            onPress={logout}
+            style={[styles.secondary, loggingOut && { opacity: 0.5 }]}
+            onPress={() => {
+              void logout();
+            }}
+            disabled={loggingOut}
             accessibilityRole="button"
-            accessibilityLabel="Giriş ekranına dön"
+            accessibilityLabel={session ? 'Çıkış yap' : 'Giriş ekranına dön'}
           >
             <Ionicons name="log-out-outline" size={18} color="#e1e5da" />
-            <Text style={styles.secondaryLabel}>Giriş ekranına dön</Text>
+            <Text style={styles.secondaryLabel}>
+              {session ? 'Çıkış yap' : 'Giriş ekranına dön'}
+            </Text>
           </Pressable>
         </ScrollView>
       </View>

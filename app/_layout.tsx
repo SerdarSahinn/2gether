@@ -15,6 +15,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
+import { AuthProvider } from '../contexts/AuthContext';
 import { theme } from '../constants/theme';
 
 export default function RootLayout() {
@@ -45,7 +46,7 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <AuthProvider>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -54,6 +55,6 @@ export default function RootLayout() {
           animation: 'fade',
         }}
       />
-    </>
+    </AuthProvider>
   );
 }

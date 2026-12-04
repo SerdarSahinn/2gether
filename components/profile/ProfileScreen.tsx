@@ -19,6 +19,7 @@ import {
   type AchievementTone,
 } from '../../constants/profile';
 import { theme } from '../../constants/theme';
+import { useAuth } from '../../contexts/AuthContext';
 import { ProfileSettingsModal } from './ProfileSettingsModal';
 
 type Props = {
@@ -48,10 +49,19 @@ const ACHIEVEMENT_TONES: Record<
 
 export function ProfileScreen({ bottomPad = 110 }: Props) {
   const insets = useSafeAreaInsets();
+  const { profile, session, isGuest } = useAuth();
   const [profileName, setProfileName] = useState<string>(PROFILE_DEFAULTS.name);
   const [motto, setMotto] = useState<string>(PROFILE_DEFAULTS.motto);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    if (profile?.display_name) {
+      setProfileName(profile.display_name);
+    } else if (isGuest && !session) {
+      setProfileName('Misafir');
+    }
+  }, [profile?.display_name, isGuest, session]);
 
   useEffect(() => {
     if (!toast) return;
