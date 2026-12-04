@@ -1,11 +1,5 @@
-import { PlaceholderTab } from '../../components/home/PlaceholderTab';
+import { FriendsScreen } from '../../components/friends/FriendsScreen';
 
-export default function FriendsScreen() {
-  return (
-    <PlaceholderTab
-      eyebrow="ARKADAŞLAR"
-      title="Rakibini çağır"
-      body="Arkadaş listesi ve davet akışı yakında. Bu ekran şimdilik yer tutucu."
-    />
-  );
+export default function FriendsRoute() {
+  return <FriendsScreen />;
 }
