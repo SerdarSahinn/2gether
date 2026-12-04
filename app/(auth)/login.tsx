@@ -34,6 +34,7 @@ import { theme } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'sent';
+type SentKind = 'confirm' | 'reset';
 
 const MODE_COPY: Record<
   AuthMode,
@@ -61,9 +62,35 @@ const MODE_COPY: Record<
   },
 };
 
+const SENT_COPY: Record<
+  SentKind,
+  { title: string; subtitle: string }
+> = {
+  confirm: {
+    title: 'E-postanı doğrula',
+    subtitle:
+      'Hesabın oluşturuldu. Gelen kutundaki doğrulama bağlantısına tıkla, sonra giriş yap.',
+  },
+  reset: {
+    title: 'Bağlantı gönderildi',
+    subtitle: 'Gelen kutunu kontrol et. Spam klasörüne de bak.',
+  },
+};
+
+function isEmailConfirmError(message: string): boolean {
+  return message.toLocaleLowerCase('tr-TR').includes('e-postanı doğrula');
+}
+
 export default function LoginScreen() {
-  const { signIn, signUp, resetPassword, enterAsGuest } = useAuth();
+  const {
+    signIn,
+    signUp,
+    resetPassword,
+    resendConfirmation,
+    enterAsGuest,
+  } = useAuth();
   const [mode, setMode] = useState<AuthMode>('login');
+  const [sentKind, setSentKind] = useState<SentKind>('confirm');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -72,6 +99,7 @@ export default function LoginScreen() {
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const [needsConfirmHint, setNeedsConfirmHint] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
   const [openingSeen, setOpeningSeen] = useState(false);
@@ -84,7 +112,14 @@ export default function LoginScreen() {
   const wordmarkOpacity = useSharedValue(0);
   const wordmarkRef = useRef<ComponentRef<typeof View>>(null);
 
-  const copy = MODE_COPY[mode];
+  const copy =
+    mode === 'sent'
+      ? {
+          ...MODE_COPY.sent,
+          title: SENT_COPY[sentKind].title,
+          subtitle: SENT_COPY[sentKind].subtitle,
+        }
+      : MODE_COPY[mode];
   const showAuthSwitch = mode === 'login' || mode === 'register';
   const showName = mode === 'register';
   const showPasswordField = mode === 'login' || mode === 'register';
@@ -92,6 +127,9 @@ export default function LoginScreen() {
   const showTerms = mode === 'register';
   const showSocial = showAuthSwitch;
   const showGuest = showAuthSwitch;
+  const showResendConfirm =
+    (mode === 'sent' && sentKind === 'confirm') ||
+    (mode === 'login' && needsConfirmHint);
 
   const flashNotice = (message: string) => {
     setErrorNotice(null);
@@ -120,6 +158,26 @@ export default function LoginScreen() {
     goHome();
   };
 
+  const handleResendConfirm = async () => {
+    if (submitting || !email.trim()) return;
+    setSubmitting(true);
+    setNotice(null);
+    setErrorNotice(null);
+    try {
+      const { error } = await resendConfirmation(email);
+      if (error) {
+        setErrorNotice(error);
+        return;
+      }
+      setSentKind('confirm');
+      setMode('sent');
+      setNeedsConfirmHint(false);
+      setNotice('Doğrulama maili yeniden gönderildi.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!canSubmit || submitting) return;
 
@@ -127,12 +185,14 @@ export default function LoginScreen() {
       setMode('login');
       setNotice(null);
       setErrorNotice(null);
+      setNeedsConfirmHint(sentKind === 'confirm');
       return;
     }
 
     setSubmitting(true);
     setNotice(null);
     setErrorNotice(null);
+    setNeedsConfirmHint(false);
 
     try {
       if (mode === 'forgot') {
@@ -141,6 +201,7 @@ export default function LoginScreen() {
           setErrorNotice(error);
           return;
         }
+        setSentKind('reset');
         setMode('sent');
         return;
       }
@@ -156,10 +217,10 @@ export default function LoginScreen() {
           return;
         }
         if (needsEmailConfirm) {
+          setSentKind('confirm');
           setMode('sent');
-          setNotice(
-            'Hesabın oluşturuldu. E-postanı doğrula, sonra giriş yap.',
-          );
+          setNeedsConfirmHint(true);
+          setNotice(null);
           return;
         }
         goHome();
@@ -169,6 +230,9 @@ export default function LoginScreen() {
       const { error } = await signIn(email, password);
       if (error) {
         setErrorNotice(error);
+        if (isEmailConfirmError(error)) {
+          setNeedsConfirmHint(true);
+        }
         return;
       }
       goHome();
@@ -261,6 +325,7 @@ export default function LoginScreen() {
                       setMode('login');
                       setNotice(null);
                       setErrorNotice(null);
+                      setNeedsConfirmHint(false);
                     }}
                   />
                   <SwitchTab
@@ -270,6 +335,7 @@ export default function LoginScreen() {
                       setMode('register');
                       setNotice(null);
                       setErrorNotice(null);
+                      setNeedsConfirmHint(false);
                     }}
                   />
                 </View>
@@ -529,6 +595,29 @@ export default function LoginScreen() {
                 <View style={styles.authNotice} accessibilityLiveRegion="polite">
                   <Text style={styles.authNoticeText}>{notice}</Text>
                 </View>
+              ) : null}
+
+              {showResendConfirm ? (
+                <Pressable
+                  onPress={() => {
+                    void handleResendConfirm();
+                  }}
+                  disabled={submitting || !email.trim()}
+                  style={({ pressed }) => [
+                    styles.authResend,
+                    (submitting || !email.trim()) && styles.authResendDisabled,
+                    pressed &&
+                      !submitting &&
+                      !!email.trim() &&
+                      styles.authResendPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Doğrulama mailini yeniden gönder"
+                >
+                  <Text style={styles.authResendLabel}>
+                    Doğrulama mailini yeniden gönder
+                  </Text>
+                </Pressable>
               ) : null}
 
               {showSocial ? (
@@ -892,6 +981,24 @@ const styles = StyleSheet.create({
   },
   authNoticeErrorText: {
     color: '#f0a0a0',
+  },
+  authResend: {
+    marginTop: 14,
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  authResendPressed: {
+    opacity: 0.7,
+  },
+  authResendDisabled: {
+    opacity: 0.4,
+  },
+  authResendLabel: {
+    color: theme.colors.mint,
+    fontFamily: theme.fonts.bodySemiBold,
+    fontSize: 14,
+    textDecorationLine: 'underline',
+    textDecorationColor: 'rgba(195, 241, 128, 0.45)',
   },
   authDivider: {
     flexDirection: 'row',
