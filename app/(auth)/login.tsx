@@ -31,10 +31,21 @@ import {
   SplashScreen,
 } from '../../components/SplashScreen';
 import { theme } from '../../constants/theme';
-import { useAuth } from '../../contexts/AuthContext';
+import {
+  type AuthActionResult,
+  useAuth,
+} from '../../contexts/AuthContext';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'sent';
 type SentKind = 'confirm' | 'reset';
+
+function formatAuthDebug(debug: AuthActionResult['debug']): string | null {
+  if (!debug) return null;
+  const code = debug.code || '—';
+  const status = debug.status == null ? '—' : String(debug.status);
+  const message = debug.message || '—';
+  return `Ayrıntı: ${message} | code=${code} | status=${status}`;
+}
 
 const MODE_COPY: Record<
   AuthMode,
@@ -77,10 +88,6 @@ const SENT_COPY: Record<
   },
 };
 
-function isEmailConfirmError(message: string): boolean {
-  return message.toLocaleLowerCase('tr-TR').includes('e-postanı doğrula');
-}
-
 export default function LoginScreen() {
   const {
     signIn,
@@ -99,6 +106,7 @@ export default function LoginScreen() {
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const [errorDebug, setErrorDebug] = useState<string | null>(null);
   const [needsConfirmHint, setNeedsConfirmHint] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
@@ -133,7 +141,13 @@ export default function LoginScreen() {
 
   const flashNotice = (message: string) => {
     setErrorNotice(null);
+    setErrorDebug(null);
     setNotice(message);
+  };
+
+  const showAuthFailure = (result: AuthActionResult) => {
+    setErrorNotice(result.error);
+    setErrorDebug(formatAuthDebug(result.debug));
   };
 
   const canSubmit = useMemo(() => {
@@ -163,10 +177,11 @@ export default function LoginScreen() {
     setSubmitting(true);
     setNotice(null);
     setErrorNotice(null);
+    setErrorDebug(null);
     try {
-      const { error } = await resendConfirmation(email);
-      if (error) {
-        setErrorNotice(error);
+      const result = await resendConfirmation(email);
+      if (result.error) {
+        showAuthFailure(result);
         return;
       }
       setSentKind('confirm');
@@ -185,6 +200,7 @@ export default function LoginScreen() {
       setMode('login');
       setNotice(null);
       setErrorNotice(null);
+      setErrorDebug(null);
       setNeedsConfirmHint(sentKind === 'confirm');
       return;
     }
@@ -192,13 +208,14 @@ export default function LoginScreen() {
     setSubmitting(true);
     setNotice(null);
     setErrorNotice(null);
+    setErrorDebug(null);
     setNeedsConfirmHint(false);
 
     try {
       if (mode === 'forgot') {
-        const { error } = await resetPassword(email);
-        if (error) {
-          setErrorNotice(error);
+        const result = await resetPassword(email);
+        if (result.error) {
+          showAuthFailure(result);
           return;
         }
         setSentKind('reset');
@@ -207,16 +224,13 @@ export default function LoginScreen() {
       }
 
       if (mode === 'register') {
-        const { error, needsEmailConfirm } = await signUp(
-          email,
-          password,
-          name,
-        );
-        if (error) {
-          setErrorNotice(error);
+        const result = await signUp(email, password, name);
+        if (result.error) {
+          showAuthFailure(result);
           return;
         }
-        if (needsEmailConfirm) {
+        if (result.needsEmailConfirm) {
+          // Confirm email ON: stay on explicit verify screen (do not enter app).
           setSentKind('confirm');
           setMode('sent');
           setNeedsConfirmHint(true);
@@ -227,10 +241,13 @@ export default function LoginScreen() {
         return;
       }
 
-      const { error } = await signIn(email, password);
-      if (error) {
-        setErrorNotice(error);
-        if (isEmailConfirmError(error)) {
+      const result = await signIn(email, password);
+      if (result.error) {
+        showAuthFailure(result);
+        if (result.needsEmailConfirm) {
+          // Unconfirmed user: force the verify screen so copy can't be missed.
+          setSentKind('confirm');
+          setMode('sent');
           setNeedsConfirmHint(true);
         }
         return;
@@ -325,6 +342,7 @@ export default function LoginScreen() {
                       setMode('login');
                       setNotice(null);
                       setErrorNotice(null);
+                      setErrorDebug(null);
                       setNeedsConfirmHint(false);
                     }}
                   />
@@ -335,6 +353,7 @@ export default function LoginScreen() {
                       setMode('register');
                       setNotice(null);
                       setErrorNotice(null);
+                      setErrorDebug(null);
                       setNeedsConfirmHint(false);
                     }}
                   />
@@ -489,6 +508,7 @@ export default function LoginScreen() {
                     setMode('forgot');
                     setNotice(null);
                     setErrorNotice(null);
+                    setErrorDebug(null);
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
@@ -505,6 +525,7 @@ export default function LoginScreen() {
                     setMode('login');
                     setNotice(null);
                     setErrorNotice(null);
+                    setErrorDebug(null);
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
@@ -588,6 +609,14 @@ export default function LoginScreen() {
                   <Text style={[styles.authNoticeText, styles.authNoticeErrorText]}>
                     {errorNotice}
                   </Text>
+                  {errorDebug ? (
+                    <Text
+                      style={styles.authDebugText}
+                      selectable
+                    >
+                      {errorDebug}
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
 
@@ -664,6 +693,7 @@ export default function LoginScreen() {
               ) : null}
 
               <Text style={styles.authFooter}>2GETHER · İki kişilik oyun</Text>
+              <Text style={styles.authBuildMark}>auth-debug · raw API satırı açık</Text>
 
               {!splashVisible ? (
                 <Pressable
@@ -982,6 +1012,14 @@ const styles = StyleSheet.create({
   authNoticeErrorText: {
     color: '#f0a0a0',
   },
+  authDebugText: {
+    marginTop: 8,
+    color: 'rgba(240, 160, 160, 0.85)',
+    fontFamily: theme.fonts.body,
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: 'center',
+  },
   authResend: {
     marginTop: 14,
     alignItems: 'center',
@@ -1070,6 +1108,15 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.body,
     fontSize: 11,
     letterSpacing: 0.6,
+  },
+  authBuildMark: {
+    marginTop: 6,
+    textAlign: 'center',
+    color: theme.colors.mutedStrong,
+    fontFamily: theme.fonts.body,
+    fontSize: 10,
+    letterSpacing: 0.3,
+    opacity: 0.75,
   },
   authReplay: {
     marginTop: 18,

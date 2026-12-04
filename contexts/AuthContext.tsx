@@ -16,6 +16,19 @@ export type Profile = {
   avatar_url: string | null;
 };
 
+/** Structured auth result so UI can show Turkish copy + raw API debug. */
+export type AuthActionResult = {
+  error: string | null;
+  /** True when GoTrue rejected sign-in because email is unconfirmed. */
+  needsEmailConfirm?: boolean;
+  /** Raw Supabase Auth fields for on-device debugging / screenshots. */
+  debug?: {
+    message: string;
+    code: string;
+    status: number | null;
+  } | null;
+};
+
 type AuthContextValue = {
   session: Session | null;
   user: User | null;
@@ -24,14 +37,14 @@ type AuthContextValue = {
   isGuest: boolean;
   enterAsGuest: () => void;
   clearGuest: () => void;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signUp: (
     email: string,
     password: string,
     displayName: string,
-  ) => Promise<{ error: string | null; needsEmailConfirm: boolean }>;
-  resetPassword: (email: string) => Promise<{ error: string | null }>;
-  resendConfirmation: (email: string) => Promise<{ error: string | null }>;
+  ) => Promise<AuthActionResult & { needsEmailConfirm: boolean }>;
+  resetPassword: (email: string) => Promise<AuthActionResult>;
+  resendConfirmation: (email: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
@@ -41,6 +54,26 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 /** Trim + lowercase so sign-up / sign-in hit the same Auth user. */
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+function emptyEmailResult(): AuthActionResult {
+  return {
+    error: 'Geçerli bir e-posta gir.',
+    debug: { message: 'empty_email_after_normalize', code: 'local_empty_email', status: null },
+  };
+}
+
+function fromAuthError(error: AuthError): AuthActionResult {
+  const mapped = mapAuthError(error);
+  return {
+    error: mapped.message,
+    needsEmailConfirm: mapped.needsEmailConfirm,
+    debug: {
+      message: error.message ?? '',
+      code: error.code ?? '',
+      status: typeof error.status === 'number' ? error.status : null,
+    },
+  };
 }
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
@@ -107,23 +140,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const normalized = normalizeEmail(email);
-    if (!normalized) {
-      return { error: 'Geçerli bir e-posta gir.' };
-    }
+    if (!normalized) return emptyEmailResult();
+
     const { error } = await supabase.auth.signInWithPassword({
       email: normalized,
       password,
     });
-    if (error) return { error: mapAuthError(error) };
+    if (error) {
+      console.warn('[auth] signIn error', error.message, error.code, error.status);
+      return fromAuthError(error);
+    }
     setIsGuest(false);
-    return { error: null };
+    return { error: null, debug: null };
   }, []);
 
   const signUp = useCallback(
     async (email: string, password: string, displayName: string) => {
       const normalized = normalizeEmail(email);
       if (!normalized) {
-        return { error: 'Geçerli bir e-posta gir.', needsEmailConfirm: false };
+        return { ...emptyEmailResult(), needsEmailConfirm: false };
       }
       const { data, error } = await supabase.auth.signUp({
         email: normalized,
@@ -133,7 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
       });
       if (error) {
-        return { error: mapAuthError(error), needsEmailConfirm: false };
+        console.warn('[auth] signUp error', error.message, error.code, error.status);
+        return { ...fromAuthError(error), needsEmailConfirm: false };
       }
       // Confirm email ON → session null until the link is clicked.
       const needsEmailConfirm = !data.session;
@@ -141,32 +177,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsGuest(false);
         void fetchProfile(data.session.user.id).then(setProfile);
       }
-      return { error: null, needsEmailConfirm };
+      return { error: null, needsEmailConfirm, debug: null };
     },
     [],
   );
 
   const resetPassword = useCallback(async (email: string) => {
     const normalized = normalizeEmail(email);
-    if (!normalized) {
-      return { error: 'Geçerli bir e-posta gir.' };
-    }
+    if (!normalized) return emptyEmailResult();
     const { error } = await supabase.auth.resetPasswordForEmail(normalized);
-    if (error) return { error: mapAuthError(error) };
-    return { error: null };
+    if (error) {
+      console.warn('[auth] resetPassword error', error.message, error.code, error.status);
+      return fromAuthError(error);
+    }
+    return { error: null, debug: null };
   }, []);
 
   const resendConfirmation = useCallback(async (email: string) => {
     const normalized = normalizeEmail(email);
-    if (!normalized) {
-      return { error: 'Geçerli bir e-posta gir.' };
-    }
+    if (!normalized) return emptyEmailResult();
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email: normalized,
     });
-    if (error) return { error: mapAuthError(error) };
-    return { error: null };
+    if (error) {
+      console.warn('[auth] resendConfirmation error', error.message, error.code, error.status);
+      return fromAuthError(error);
+    }
+    return { error: null, debug: null };
   }, []);
 
   const signOut = useCallback(async () => {
@@ -226,66 +264,125 @@ export function useAuth() {
   return ctx;
 }
 
+type MappedAuthError = {
+  message: string;
+  needsEmailConfirm: boolean;
+};
+
 /**
- * Map Supabase Auth errors to Turkish UI copy.
- * Order matters: specific phrases/codes before broad "email" / "password" matches.
- * Bug that Serdar hit: "Email not confirmed" matched includes('email') →
- * "Geçerli bir e-posta gir." (wrong).
+ * Map Supabase Auth errors → Turkish UI.
+ *
+ * Evidence / rules (branch on `error.code` first — Supabase docs):
+ * - `email_not_confirmed` → confirm copy (NOT “geçersiz e-posta”)
+ * - NEVER use broad `includes('email')` or `includes('invalid email')`
+ *   → “Invalid email or password” would falsely become “Geçerli bir e-posta gir.”
+ * - NEVER map all `validation_failed` to invalid-email; that code is shared.
  */
-function mapAuthError(error: AuthError | { message: string; code?: string }): string {
+export function mapAuthError(
+  error: AuthError | { message?: string; code?: string; status?: number },
+): MappedAuthError {
   const message = error.message ?? '';
   const code = (error.code ?? '').toLowerCase();
   const lower = message.toLowerCase();
 
+  // --- Unconfirmed email (Serdar’s flow when Confirm email is ON) ---
   if (
     code === 'email_not_confirmed' ||
+    lower === 'email not confirmed' ||
     lower.includes('email not confirmed') ||
     lower.includes('email_not_confirmed') ||
     (lower.includes('not confirmed') && lower.includes('email'))
   ) {
-    return 'E-postanı doğrula. Gelen kutundaki bağlantıya tıkla, sonra tekrar giriş yap.';
+    return {
+      message:
+        'E-postanı doğrula. Gelen kutundaki bağlantıya tıkla, sonra tekrar giriş yap.',
+      needsEmailConfirm: true,
+    };
   }
 
+  // --- Credentials ---
   if (
     code === 'invalid_credentials' ||
     lower.includes('invalid login credentials') ||
-    lower.includes('invalid credentials')
+    lower.includes('invalid credentials') ||
+    // Some stacks still say this; must NOT match via includes('invalid email').
+    lower === 'invalid email or password' ||
+    lower.includes('invalid email or password')
   ) {
-    return 'E-posta veya şifre hatalı.';
+    return {
+      message: 'E-posta veya şifre hatalı.',
+      needsEmailConfirm: false,
+    };
   }
 
+  // --- Already registered ---
   if (
     code === 'user_already_registered' ||
+    code === 'user_already_exists' ||
+    code === 'email_exists' ||
     lower.includes('user already registered') ||
-    lower.includes('already been registered')
+    lower.includes('already been registered') ||
+    lower.includes('email address already')
   ) {
-    return 'Bu e-posta zaten kayıtlı. Giriş yapmayı dene.';
+    return {
+      message: 'Bu e-posta zaten kayıtlı. Giriş yapmayı dene.',
+      needsEmailConfirm: false,
+    };
   }
 
+  // --- Weak password ---
   if (
     code === 'weak_password' ||
     lower.includes('password should be at least') ||
     lower.includes('password is too short') ||
     lower === 'signup requires a valid password'
   ) {
-    return 'Şifre en az 6 karakter olmalı.';
+    return {
+      message: 'Şifre en az 6 karakter olmalı.',
+      needsEmailConfirm: false,
+    };
+  }
+
+  // --- Truly invalid email format only (narrow) ---
+  if (
+    code === 'email_address_invalid' ||
+    code === 'invalid_email' ||
+    lower.includes('unable to validate email address') ||
+    lower.includes('email address is invalid') ||
+    lower === 'invalid email' ||
+    lower === 'please enter a valid email'
+  ) {
+    return {
+      message: 'Geçerli bir e-posta gir.',
+      needsEmailConfirm: false,
+    };
+  }
+
+  // validation_failed is overloaded — only treat as bad email when message says so.
+  if (
+    code === 'validation_failed' &&
+    (lower.includes('email address') || lower.includes('valid email')) &&
+    !lower.includes('password')
+  ) {
+    return {
+      message: 'Geçerli bir e-posta gir.',
+      needsEmailConfirm: false,
+    };
   }
 
   if (
-    code === 'validation_failed' ||
-    code === 'invalid_email' ||
-    lower.includes('unable to validate email') ||
-    lower.includes('invalid email') ||
-    (lower.includes('email address') && lower.includes('invalid'))
+    lower.includes('network') ||
+    lower.includes('fetch') ||
+    code === 'request_timeout'
   ) {
-    return 'Geçerli bir e-posta gir.';
+    return {
+      message: 'Bağlantı hatası. İnterneti kontrol et.',
+      needsEmailConfirm: false,
+    };
   }
 
-  if (lower.includes('network') || lower.includes('fetch')) {
-    return 'Bağlantı hatası. İnterneti kontrol et.';
-  }
-
-  // Do NOT fall back to includes('email') / includes('password') —
-  // those swallow unrelated Auth messages (e.g. confirmation).
-  return message || 'Bir hata oluştu. Tekrar dene.';
+  return {
+    message: message || 'Bir hata oluştu. Tekrar dene.',
+    needsEmailConfirm: false,
+  };
 }
