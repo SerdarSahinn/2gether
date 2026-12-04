@@ -63,7 +63,8 @@ const MODE_COPY: Record<
   },
   forgot: {
     title: 'Şifremi unuttum',
-    subtitle: 'E-postana sıfırlama bağlantısı göndeririz.',
+    subtitle:
+      'Kayıtlı e-postana sıfırlama maili göndeririz. Yeni şifreyi maildeki adımlarla belirle.',
     cta: 'Bağlantı gönder',
   },
   sent: {
@@ -83,8 +84,9 @@ const SENT_COPY: Record<
       'Hesabın oluşturuldu. Gelen kutundaki doğrulama bağlantısına tıkla, sonra giriş yap.',
   },
   reset: {
-    title: 'Bağlantı gönderildi',
-    subtitle: 'Gelen kutunu kontrol et. Spam klasörüne de bak.',
+    title: 'Sıfırlama maili gönderildi',
+    subtitle:
+      'Gelen kutunu (ve spam’i) kontrol et. Expo Go’da bağlantı açılmazsa Supabase Dashboard → Authentication → Users → kullanıcı → Send password recovery ile sıfırla.',
   },
 };
 
@@ -249,6 +251,9 @@ export default function LoginScreen() {
           setSentKind('confirm');
           setMode('sent');
           setNeedsConfirmHint(true);
+        } else if (result.debug?.code === 'invalid_credentials') {
+          // Password mismatch vs stored hash — point to existing forgot flow.
+          setNotice('Şifreyi hatırlamıyorsan “Şifreni mi unuttun?” ile sıfırla.');
         }
         return;
       }

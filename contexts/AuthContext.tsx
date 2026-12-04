@@ -185,6 +185,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback(async (email: string) => {
     const normalized = normalizeEmail(email);
     if (!normalized) return emptyEmailResult();
+    // Email-only recovery for now (no in-app set-password screen yet).
+    // Supabase sends the project’s recovery template; Expo deep-link update is a later step.
     const { error } = await supabase.auth.resetPasswordForEmail(normalized);
     if (error) {
       console.warn('[auth] resetPassword error', error.message, error.code, error.status);
