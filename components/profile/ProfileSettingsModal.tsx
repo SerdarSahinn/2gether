@@ -36,7 +36,7 @@ export function ProfileSettingsModal({
   const [loggingOut, setLoggingOut] = useState(false);
 
   function submit() {
-    const nextName = name.trim() || 'Demir Yılmaz';
+    const nextName = name.trim() || profileName.trim() || 'Oyuncu';
     onSave(nextName, bio.trim());
     onNotify('Profilin bu oturum için güncellendi.');
     onClose();

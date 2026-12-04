@@ -33,6 +33,9 @@ type AuthContextValue = {
   session: Session | null;
   user: User | null;
   profile: Profile | null;
+  /** Resolved UI name — never the old “Demir” placeholder. */
+  displayName: string;
+  displayInitials: string;
   loading: boolean;
   isGuest: boolean;
   enterAsGuest: () => void;
@@ -76,6 +79,46 @@ function fromAuthError(error: AuthError): AuthActionResult {
   };
 }
 
+function metaDisplayName(user: User | null | undefined): string {
+  const raw = user?.user_metadata?.display_name;
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+function emailLocalPart(email: string | null | undefined): string {
+  if (!email) return '';
+  const local = email.split('@')[0]?.trim() ?? '';
+  return local;
+}
+
+/**
+ * profiles.display_name → signup metadata → email local-part → Misafir.
+ * Never returns the old hard-coded “Demir Yılmaz”.
+ */
+export function resolveDisplayName(opts: {
+  profile?: Profile | null;
+  user?: User | null;
+  isGuest?: boolean;
+}): string {
+  const fromProfile = opts.profile?.display_name?.trim() ?? '';
+  if (fromProfile) return fromProfile;
+
+  const fromMeta = metaDisplayName(opts.user);
+  if (fromMeta) return fromMeta;
+
+  const fromEmail = emailLocalPart(opts.user?.email);
+  if (fromEmail) return fromEmail;
+
+  if (opts.isGuest) return 'Misafir';
+  return 'Oyuncu';
+}
+
+export function initialsFromName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'OY';
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase('tr-TR');
+  return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toLocaleUpperCase('tr-TR');
+}
+
 async function fetchProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
@@ -90,6 +133,48 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
   return data;
 }
 
+/** Ensure profiles.display_name is set from signup metadata when missing/stale. */
+async function syncProfileDisplayName(
+  user: User,
+  preferredName?: string,
+): Promise<Profile | null> {
+  let profile = await fetchProfile(user.id);
+  const meta = metaDisplayName(user);
+  const emailPart = emailLocalPart(user.email);
+  const preferred = preferredName?.trim() || '';
+  const desired = preferred || meta || emailPart;
+
+  if (!desired) return profile;
+
+  if (!profile) {
+    // Trigger may lag a tick after signUp — retry once.
+    await new Promise((r) => setTimeout(r, 400));
+    profile = await fetchProfile(user.id);
+  }
+
+  if (!profile) return profile;
+
+  const current = profile.display_name?.trim() || '';
+  const shouldWrite =
+    !current ||
+    (Boolean(preferred) && current !== preferred) ||
+    // Trigger often stores email local-part; upgrade to metadata / typed name.
+    (Boolean(meta || preferred) && Boolean(emailPart) && current === emailPart);
+
+  if (!shouldWrite) return profile;
+
+  const nextName = preferred || meta || current || emailPart;
+  const { error } = await supabase
+    .from('profiles')
+    .update({ display_name: nextName })
+    .eq('id', user.id);
+  if (error) {
+    console.warn('[auth] display_name güncellenemedi:', error.message);
+    return profile;
+  }
+  return { ...profile, display_name: nextName };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -97,14 +182,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isGuest, setIsGuest] = useState(false);
 
   const refreshProfile = useCallback(async () => {
-    const userId = (await supabase.auth.getSession()).data.session?.user?.id;
-    if (!userId) {
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user;
+    if (!user) {
       setProfile(null);
       return;
     }
-    const next = await fetchProfile(userId);
+    const next = await syncProfileDisplayName(user);
     setProfile(next);
   }, []);
+
+  const displayName = useMemo(
+    () =>
+      resolveDisplayName({
+        profile,
+        user: session?.user ?? null,
+        isGuest,
+      }),
+    [profile, session?.user, isGuest],
+  );
+
+  const displayInitials = useMemo(
+    () => initialsFromName(displayName),
+    [displayName],
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -114,7 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setLoading(false);
       if (data.session?.user) {
-        void fetchProfile(data.session.user.id).then((p) => {
+        void syncProfileDisplayName(data.session.user).then((p) => {
           if (mounted) setProfile(p);
         });
       }
@@ -124,7 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(next);
       if (next?.user) {
         setIsGuest(false);
-        void fetchProfile(next.user.id).then((p) => {
+        void syncProfileDisplayName(next.user).then((p) => {
           if (mounted) setProfile(p);
         });
       } else {
@@ -142,7 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const normalized = normalizeEmail(email);
     if (!normalized) return emptyEmailResult();
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: normalized,
       password,
     });
@@ -151,12 +252,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return fromAuthError(error);
     }
     setIsGuest(false);
+    if (data.user) {
+      const p = await syncProfileDisplayName(data.user);
+      setProfile(p);
+    }
     return { error: null, debug: null };
   }, []);
 
   const signUp = useCallback(
     async (email: string, password: string, displayName: string) => {
       const normalized = normalizeEmail(email);
+      const trimmedName = displayName.trim();
       if (!normalized) {
         return { ...emptyEmailResult(), needsEmailConfirm: false };
       }
@@ -164,7 +270,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: normalized,
         password,
         options: {
-          data: { display_name: displayName.trim() },
+          data: { display_name: trimmedName },
         },
       });
       if (error) {
@@ -173,9 +279,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       // Confirm email ON → session null until the link is clicked.
       const needsEmailConfirm = !data.session;
-      if (data.session) {
+      if (data.session?.user) {
         setIsGuest(false);
-        void fetchProfile(data.session.user.id).then(setProfile);
+        const p = await syncProfileDisplayName(data.session.user, trimmedName);
+        setProfile(p);
       }
       return { error: null, needsEmailConfirm, debug: null };
     },
@@ -228,6 +335,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user: session?.user ?? null,
       profile,
+      displayName,
+      displayInitials,
       loading,
       isGuest,
       enterAsGuest,
@@ -242,6 +351,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       session,
       profile,
+      displayName,
+      displayInitials,
       loading,
       isGuest,
       enterAsGuest,

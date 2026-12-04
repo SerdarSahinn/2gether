@@ -15,10 +15,10 @@ import {
   CATEGORIES,
   Category,
   GAMES,
-  PROFILE_NAME,
   RECENT_DUELS,
 } from '../../constants/home';
 import { theme } from '../../constants/theme';
+import { useAuth } from '../../contexts/AuthContext';
 import { GameArt } from './GameArt';
 
 function startAuctionDemo(opponent = AUCTION_DEFAULT_OPPONENT) {
@@ -62,8 +62,9 @@ type Props = {
 
 export function HomeScreen({ bottomPad = 110 }: Props) {
   const insets = useSafeAreaInsets();
+  const { displayName } = useAuth();
   const [category, setCategory] = useState<Category>('Tümü');
-  const firstName = PROFILE_NAME.split(' ')[0];
+  const firstName = displayName.trim().split(/\s+/)[0] || displayName;
 
   const visibleGames = useMemo(() => {
     if (category === 'Yakında') return [];

@@ -1,11 +1,9 @@
+/** Demo stats/chrome only — never use as the signed-in user's identity. */
 export const PROFILE_DEFAULTS = {
-  name: 'Demir Yılmaz',
-  handle: 'demir.play',
   motto: 'Oyunun sosyal tarafı.',
   mottoFallback: 'İyi olan kazansın.',
-  initials: 'DE',
   level: 8,
-  joined: "Mart 2025'ten beri rekabette",
+  joined: "2GETHER'de rekabette",
   xpCurrent: 1250,
   xpNext: 1500,
   xpLabel: '1.250 / 1.500 XP',

@@ -43,11 +43,8 @@ function ProfileTabIcon({
 
 export default function AppLayout() {
   const insets = useSafeAreaInsets();
-  const { profile, isGuest } = useAuth();
-  const profileInitial = (
-    profile?.display_name?.trim()?.[0] ||
-    (isGuest ? 'M' : 'D')
-  ).toUpperCase();
+  const { displayInitials } = useAuth();
+  const profileInitial = displayInitials.slice(0, 1) || 'O';
 
   return (
     <Tabs

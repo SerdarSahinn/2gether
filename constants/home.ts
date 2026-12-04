@@ -73,5 +73,3 @@ export const RECENT_DUELS = [
   { name: 'Bilgi Düellosu', who: 'eceplays', score: '4 – 5', win: false },
   { name: 'Müzayede', who: 'selin.exe', score: '461 – 442', win: true },
 ] as const;
-
-export const PROFILE_NAME = 'Demir Yılmaz';

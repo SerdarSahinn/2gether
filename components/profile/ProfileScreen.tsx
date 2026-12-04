@@ -49,19 +49,15 @@ const ACHIEVEMENT_TONES: Record<
 
 export function ProfileScreen({ bottomPad = 110 }: Props) {
   const insets = useSafeAreaInsets();
-  const { profile, session, isGuest } = useAuth();
-  const [profileName, setProfileName] = useState<string>(PROFILE_DEFAULTS.name);
+  const { displayName, displayInitials, user, isGuest } = useAuth();
+  const [profileName, setProfileName] = useState(displayName);
   const [motto, setMotto] = useState<string>(PROFILE_DEFAULTS.motto);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState('');
 
   useEffect(() => {
-    if (profile?.display_name) {
-      setProfileName(profile.display_name);
-    } else if (isGuest && !session) {
-      setProfileName('Misafir');
-    }
-  }, [profile?.display_name, isGuest, session]);
+    setProfileName(displayName);
+  }, [displayName]);
 
   useEffect(() => {
     if (!toast) return;
@@ -71,6 +67,10 @@ export function ProfileScreen({ bottomPad = 110 }: Props) {
 
   const mottoText = motto.trim() || PROFILE_DEFAULTS.mottoFallback;
   const avatar = FRIEND_AVATAR.green;
+  const handle =
+    user?.email?.split('@')[0]?.trim() ||
+    (isGuest ? 'misafir' : profileName.toLocaleLowerCase('tr-TR').replace(/\s+/g, '.'));
+  const initials = displayInitials;
 
   return (
     <View style={styles.root}>
@@ -116,7 +116,7 @@ export function ProfileScreen({ bottomPad = 110 }: Props) {
               ]}
             >
               <Text style={[styles.avatarText, { color: avatar.ink }]}>
-                {PROFILE_DEFAULTS.initials}
+                {initials}
               </Text>
               <View style={styles.onlineDot} />
             </View>
@@ -134,7 +134,7 @@ export function ProfileScreen({ bottomPad = 110 }: Props) {
                 </View>
               </View>
               <Text style={styles.handle}>
-                @{PROFILE_DEFAULTS.handle}
+                @{handle}
                 <Text style={styles.handleSep}> · </Text>
                 {PROFILE_DEFAULTS.joined}
               </Text>
