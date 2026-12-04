@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   Pressable,
@@ -9,6 +10,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AUCTION_DEFAULT_OPPONENT } from '../../constants/auction';
 import {
   CATEGORIES,
   Category,
@@ -18,6 +20,13 @@ import {
 } from '../../constants/home';
 import { theme } from '../../constants/theme';
 import { GameArt } from './GameArt';
+
+function startAuctionDemo(opponent = AUCTION_DEFAULT_OPPONENT) {
+  router.push({
+    pathname: '/auction',
+    params: { opponent },
+  });
+}
 
 /** Mint ✳ — Android’de dingbat emoji kutusu çıkmasın diye SVG. */
 function HelloSpark({ size = 28 }: { size?: number }) {
@@ -145,6 +154,7 @@ export function HomeScreen({ bottomPad = 110 }: Props) {
             </Text>
             <Pressable
               style={styles.darkButton}
+              onPress={() => startAuctionDemo()}
               accessibilityRole="button"
               accessibilityLabel="Meydan oku"
             >
@@ -204,6 +214,7 @@ export function HomeScreen({ bottomPad = 110 }: Props) {
           </View>
           <Pressable
             style={styles.quickCta}
+            onPress={() => startAuctionDemo()}
             accessibilityRole="button"
             accessibilityLabel="Hızlı eşleş"
           >

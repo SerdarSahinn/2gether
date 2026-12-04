@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   Modal,
@@ -65,8 +66,11 @@ export function FriendsModals({
 
   function startChallenge() {
     const name = opponent?.name ?? 'Rakip';
-    onNotify(`${name} ile Futbol Müzayedesi düellosu simüle edildi.`);
     onClose();
+    router.push({
+      pathname: '/auction',
+      params: { opponent: name },
+    });
   }
 
   function copyRoomCode() {

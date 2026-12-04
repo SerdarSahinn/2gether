@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Modal,
@@ -8,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AUCTION_DEFAULT_OPPONENT } from '../../constants/auction';
 import { EXPLORE_COLOR } from '../../constants/explore';
 import type { ExploreGame } from '../../constants/exploreGames';
 import { theme } from '../../constants/theme';
@@ -41,6 +43,16 @@ export function GameDetail({ game, onClose }: Props) {
     setReady(false);
     setView(next);
   }
+
+  function startAuctionMatch(name: string) {
+    onClose();
+    router.push({
+      pathname: '/auction',
+      params: { opponent: name || AUCTION_DEFAULT_OPPONENT },
+    });
+  }
+
+  const isAuctionDemo = game.id === 'auction';
 
   return (
     <Modal
@@ -173,10 +185,17 @@ export function GameDetail({ game, onClose }: Props) {
                         !opponent && styles.readyDisabled,
                       ]}
                       disabled={!opponent}
-                      onPress={() => setReady(!ready)}
+                      onPress={() => {
+                        if (!opponent) return;
+                        if (isAuctionDemo) {
+                          startAuctionMatch(opponent);
+                          return;
+                        }
+                        setReady(!ready);
+                      }}
                       accessibilityRole="button"
                     >
-                      {ready ? (
+                      {ready && !isAuctionDemo ? (
                         <>
                           <ExploreGlyph name="check" size={17} color="#1e2b15" />
                           <Text style={[styles.readyLabel, styles.readyLabelDark]}>
@@ -191,7 +210,7 @@ export function GameDetail({ game, onClose }: Props) {
                       )}
                     </Pressable>
 
-                    {ready && opponent ? (
+                    {ready && opponent && !isAuctionDemo ? (
                       <View style={styles.lobbyNote} accessibilityRole="text">
                         <Text style={styles.lobbyNoteTitle}>
                           İkiniz de hazırsınız.
@@ -289,7 +308,9 @@ export function GameDetail({ game, onClose }: Props) {
                   </Pressable>
                 </View>
                 <Text style={styles.disclaimer}>
-                  Eşleşme önizlemesi · Oynanış ekranları daha sonra eklenecek.
+                  {isAuctionDemo
+                    ? 'Tek cihaz demosu · Hazırım ile açık artırma başlar.'
+                    : 'Eşleşme önizlemesi · Oynanış ekranları daha sonra eklenecek.'}
                 </Text>
               </>
             )}
